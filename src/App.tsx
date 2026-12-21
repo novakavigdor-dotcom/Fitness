@@ -1,0 +1,124 @@
+import { lazy, Suspense, useCallback, useState } from 'react';
+import { BrowserRouter, NavLink, Navigate, Route, Routes } from 'react-router-dom';
+import { BannerProvider } from './components/Banner';
+import { IconLeague, IconMatchup, IconProfile, IconToday, Logo } from './components/icons';
+import { useApp } from './data/AppContext';
+import { DemoProvider } from './data/DemoProvider';
+import { firebaseConfigured } from './data/config';
+import { LeagueStep, Onboarding } from './screens/Onboarding';
+import { SignIn } from './screens/SignIn';
+import { Today } from './screens/Today';
+
+// Firebase is only loaded when it's used (the demo never needs it).
+const FirebaseProvider = lazy(() => import('./data/FirebaseProvider').then((m) => ({ default: m.FirebaseProvider })));
+const Matchup = lazy(() => import('./screens/Matchup').then((m) => ({ default: m.Matchup })));
+const League = lazy(() => import('./screens/League').then((m) => ({ default: m.League })));
+const Profile = lazy(() => import('./screens/Profile').then((m) => ({ default: m.Profile })));
+const Chat = lazy(() => import('./screens/Chat').then((m) => ({ default: m.Chat })));
+
+export function Splash() {
+  return (
+    <div className="splash">
+      <Logo size={64} />
+    </div>
+  );
+}
+
+const DEMO_KEY = 'lockedin-demo';
+
+export default function App() {
+  const [demo, setDemo] = useState(
+    () => new URLSearchParams(window.location.search).has('demo') || sessionStorage.getItem(DEMO_KEY) === '1',
+  );
+  const enterDemo = useCallback(() => {
+    sessionStorage.setItem(DEMO_KEY, '1');
+    setDemo(true);
+  }, []);
+  const exitDemo = useCallback(() => {
+    sessionStorage.removeItem(DEMO_KEY);
+    window.history.replaceState(null, '', '/');
+    setDemo(false);
+  }, []);
+
+  return (
+    <BannerProvider>
+      <BrowserRouter>
+        <Suspense fallback={<Splash />}>
+          {demo ? (
+            <DemoProvider onExit={exitDemo}>
+              <Shell onDemo={enterDemo} />
+            </DemoProvider>
+          ) : firebaseConfigured ? (
+            <FirebaseProvider>
+              <Shell onDemo={enterDemo} />
+            </FirebaseProvider>
+          ) : (
+            <SignIn onDemo={enterDemo} />
+          )}
+        </Suspense>
+      </BrowserRouter>
+    </BannerProvider>
+  );
+}
+
+function Shell({ onDemo }: { onDemo: () => void }) {
+  const { state, actions } = useApp();
+  const [skipLeague, setSkipLeague] = useState(false);
+
+  if (state.booting) return <Splash />;
+  if (!state.authUser) return <SignIn onDemo={onDemo} onSignIn={() => actions.signIn()} />;
+  if (state.profile === undefined) return <Splash />;
+  if (state.profile === null) return <Onboarding />;
+  if (!skipLeague && (state.leagueLost || !state.profile.leagueId)) {
+    return (
+      <LeagueStep
+        onSkip={() => {
+          if (state.leagueLost) actions.clearLostLeague();
+          setSkipLeague(true);
+        }}
+      />
+    );
+  }
+
+  return (
+    <Routes>
+      <Route path="/chat" element={<Chat />} />
+      <Route
+        path="*"
+        element={
+          <>
+            <Routes>
+              <Route path="/" element={<Today />} />
+              <Route path="/matchup" element={<Matchup />} />
+              <Route path="/league" element={<League />} />
+              <Route path="/profile" element={<Profile onJoinLeague={() => setSkipLeague(false)} />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+            <BottomNav />
+          </>
+        }
+      />
+    </Routes>
+  );
+}
+
+function BottomNav() {
+  const tabs = [
+    { to: '/', label: 'Today', Icon: IconToday },
+    { to: '/matchup', label: 'Matchup', Icon: IconMatchup },
+    { to: '/league', label: 'League', Icon: IconLeague },
+    { to: '/profile', label: 'Profile', Icon: IconProfile },
+  ];
+  return (
+    <nav className="nav" aria-label="Main">
+      <div className="nav-inner">
+        {tabs.map(({ to, label, Icon }) => (
+          <NavLink key={to} to={to} end className={({ isActive }) => (isActive ? 'active' : '')}>
+            <Icon size={24} />
+            {label}
+          </NavLink>
+        ))}
+      </div>
+    </nav>
+  );
+}
