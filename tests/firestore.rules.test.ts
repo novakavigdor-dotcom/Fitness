@@ -349,6 +349,41 @@ describe('scores', () => {
   });
 });
 
+describe('exactly what the app sends', () => {
+  const ref = (fs: Firestore, week: string) => doc(fs, 'leagues', LID, 'scores', `alice_${week}`);
+
+  it('repeated merge writes for today (log, edit, undo) all pass', async () => {
+    const alice = db('alice');
+    const write = (p: ReturnType<typeof pts>) =>
+      setDoc(ref(alice, MONDAY), { uid: 'alice', week: MONDAY, goal: 'balanced', goalFrom: OLD_MONDAY, lastDate: TODAY, days: { [TODAY]: p } }, { merge: true });
+    await assertSucceeds(write(pts({ cal: 10 })));
+    await assertSucceeds(write(pts({ cal: 26, pro: 20, str: 21 })));
+    await assertSucceeds(write(pts()));
+  });
+
+  it('a goal change for next Monday then updating next week\'s rest-day doc passes', async () => {
+    const alice = db('alice');
+    await assertSucceeds(
+      setDoc(ref(alice, NEXT_MONDAY), { uid: 'alice', week: NEXT_MONDAY, goal: 'balanced', goalFrom: OLD_MONDAY, restDays: [6], days: {} }, { merge: true }),
+    );
+    await assertSucceeds(updateDoc(doc(alice, 'leagues', LID, 'members', 'alice'), { [`goals.${NEXT_MONDAY}`]: 'build', goalChangeFrom: NEXT_MONDAY }));
+    await assertSucceeds(updateDoc(ref(alice, NEXT_MONDAY), { goal: 'build', goalFrom: NEXT_MONDAY }));
+  });
+
+  it('leaving the league (account deletion) passes, and the admin hands over', async () => {
+    const alice = db('alice');
+    const b = writeBatch(alice);
+    b.update(doc(alice, 'leagues', LID, 'members', 'alice'), { name: 'Former player', photoURL: null, removedFrom: MONDAY });
+    b.update(doc(alice, 'leagues', LID), { memberUids: arrayRemove('alice'), adminUid: 'bob' });
+    await assertSucceeds(b.commit());
+  });
+
+  it('a non-admin cannot hand admin to someone while leaving', async () => {
+    const bob = db('bob');
+    await assertFails(updateDoc(doc(bob, 'leagues', LID), { memberUids: arrayRemove('bob'), adminUid: 'bob' }));
+  });
+});
+
 describe('goal changes', () => {
   const member = (fs: Firestore) => doc(fs, 'leagues', LID, 'members', 'alice');
   it('start on a future Monday', async () => {

@@ -10,6 +10,7 @@ import { downloadJson, formatCode, parseNum } from '../data/util';
 import { canChangeRestDays, DAY_SHORT, mondayOf, nextMonday, shortDate } from '../lib/time';
 import { GoalPicker, LeagueSetup, TargetsForm, parseTargets, toDraft } from './forms';
 import { ShareCode } from './League';
+import { InstallCard } from '../components/InstallCard';
 
 export function Profile() {
   const { state, actions } = useApp();
@@ -46,6 +47,7 @@ export function Profile() {
       </div>
 
       <div className="stack">
+        <InstallCard />
         {/* ------------------------------------------------ goal & targets */}
         <div className="card">
           <div className="card-title">

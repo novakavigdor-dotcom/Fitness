@@ -1,6 +1,7 @@
 import { initializeApp, type FirebaseApp } from 'firebase/app';
-import { getAuth, type Auth } from 'firebase/auth';
+import { GoogleAuthProvider, connectAuthEmulator, getAuth, signInWithCredential, type Auth } from 'firebase/auth';
 import {
+  connectFirestoreEmulator,
   initializeFirestore,
   persistentLocalCache,
   persistentMultipleTabManager,
@@ -24,6 +25,17 @@ export function getFirebase(): { app: FirebaseApp; auth: Auth; db: Firestore } {
     db = initializeFirestore(app, {
       localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
     });
+    // Local testing only (npm run test:e2e). Never set in production.
+    if (import.meta.env.VITE_USE_EMULATORS === '1') {
+      connectAuthEmulator(auth!, 'http://127.0.0.1:9099', { disableWarnings: true });
+      connectFirestoreEmulator(db!, '127.0.0.1', 8080);
+      (window as unknown as Record<string, unknown>).__test = {
+        signIn: (sub: string, name: string) =>
+          signInWithCredential(auth!, GoogleAuthProvider.credential(JSON.stringify({ sub, email: `${sub}@example.com`, name }))),
+        uid: () => auth!.currentUser?.uid,
+        token: () => auth!.currentUser?.getIdToken(),
+      };
+    }
   }
   return { app: app!, auth: auth!, db: db! };
 }

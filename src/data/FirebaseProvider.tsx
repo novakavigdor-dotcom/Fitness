@@ -24,6 +24,7 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
+  waitForPendingWrites,
   where,
   writeBatch,
   type DocumentData,
@@ -102,6 +103,11 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
 
   const uid = state.authUser?.uid;
   const leagueId = state.profile?.leagueId ?? null;
+  const [leagueAttempt, setLeagueAttempt] = useState(0);
+  const leagueRetries = useRef(0);
+  useEffect(() => {
+    leagueRetries.current = 0;
+  }, [leagueId]);
 
   const markSynced = (part: string, fromCache: boolean) => {
     if (fromCache) return;
@@ -149,16 +155,32 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
       patch({ league: null, members: [], scores: [], messages: [] });
       return;
     }
+    // Right after creating or joining, listeners can reach the server before the
+    // join itself has saved and get refused. Wait for our writes, retry, and only
+    // then decide we really aren't in the league.
+    let handled = false;
     const lost = (e: { code?: string }) => {
-      if (e.code === 'permission-denied') patch({ leagueLost: true, league: null });
+      if (e.code !== 'permission-denied' || handled) return;
+      handled = true;
+      waitForPendingWrites(db)
+        .catch(() => undefined)
+        .then(() => {
+          if (leagueRetries.current < 3) {
+            leagueRetries.current++;
+            setTimeout(() => setLeagueAttempt((n) => n + 1), 400 * leagueRetries.current);
+          } else patch({ leagueLost: true, league: null });
+        });
     };
     const unsubs = [
       onSnapshot(
         doc(db, 'leagues', leagueId),
+        { includeMetadataChanges: true },
         (snap) => {
-          if (!snap.exists()) return patch({ leagueLost: true, league: null });
+          const settled = !snap.metadata.fromCache && !snap.metadata.hasPendingWrites;
+          if (!snap.exists()) return settled ? patch({ leagueLost: true, league: null }) : undefined;
           const l = { id: snap.id, ...(snap.data() as Omit<League, 'id'>) };
-          if (!l.memberUids.includes(uid)) return patch({ leagueLost: true, league: null });
+          if (!l.memberUids?.includes(uid)) return settled ? patch({ leagueLost: true, league: null }) : undefined;
+          leagueRetries.current = 0;
           patch({ league: l, leagueLost: false });
         },
         lost,
@@ -197,7 +219,7 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
       ),
     ];
     return () => unsubs.forEach((u) => u());
-  }, [uid, leagueId, db]);
+  }, [uid, leagueId, db, leagueAttempt]);
 
   // -------------------------------------------------------- actions
   const actions = useMemo<Actions>(() => {

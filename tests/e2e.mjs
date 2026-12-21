@@ -1,0 +1,259 @@
+/**
+ * End-to-end test: two players on two "phones" (separate browsers) use the
+ * real app against the local Firebase emulators.
+ *
+ *   npm run test:e2e
+ *
+ * Needs Playwright with Chromium (npx playwright install chromium) and Java 25+.
+ */
+import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const { chromium, devices } = require('playwright');
+
+const PORT = 5180;
+const URL = `http://127.0.0.1:${PORT}`;
+const PROJECT = 'demo-lockedin';
+const FS = `http://127.0.0.1:8080/v1/projects/${PROJECT}/databases/(default)/documents`;
+
+let failures = 0;
+const ok = (cond, msg) => {
+  console.log(`${cond ? '  ✓' : '  ✗'} ${msg}`);
+  if (!cond) failures++;
+};
+
+function torontoToday() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto' }).format(new Date());
+}
+function mondayOf(d) {
+  const [y, m, day] = d.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, day));
+  dt.setUTCDate(dt.getUTCDate() - ((dt.getUTCDay() + 6) % 7));
+  return dt.toISOString().slice(0, 10);
+}
+
+const vite = spawn('npx', ['vite', '--port', String(PORT), '--strictPort', '--host', '127.0.0.1'], {
+  env: {
+    ...process.env,
+    VITE_USE_EMULATORS: '1',
+    VITE_FIREBASE_API_KEY: 'demo-key',
+    VITE_FIREBASE_AUTH_DOMAIN: '127.0.0.1',
+    VITE_FIREBASE_PROJECT_ID: PROJECT,
+    VITE_FIREBASE_APP_ID: 'demo-app',
+  },
+  stdio: 'pipe',
+  detached: true, // own process group, so we can stop npx and vite together
+});
+const stopVite = () => {
+  try {
+    process.kill(-vite.pid);
+  } catch {
+    /* already stopped */
+  }
+};
+process.on('exit', stopVite);
+let viteOut = '';
+await new Promise((resolve, reject) => {
+  vite.stdout.on('data', (d) => {
+    viteOut += d;
+    if (viteOut.includes('ready')) resolve();
+  });
+  vite.stderr.on('data', (d) => (viteOut += d));
+  vite.on('exit', () => reject(new Error(`Vite did not start (stop any other "npm run dev" first):\n${viteOut}`)));
+});
+
+const browser = await chromium.launch();
+const phone = async () => {
+  const ctx = await browser.newContext({ ...devices['iPhone 13'], timezoneId: 'America/Toronto' });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => console.log('   page error:', e.message));
+  return page;
+};
+
+async function signUp(page, sub, name, goal) {
+  await page.goto(URL);
+  await page.waitForFunction(() => window.__test);
+  await page.evaluate(([s, n]) => window.__test.signIn(s, n), [sub, name]);
+  await page.getByText('What should friends call you?').waitFor();
+  await page.locator('input').first().fill(name);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByText(goal, { exact: true }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  const inputs = page.locator('input');
+  await inputs.nth(0).fill('2000');
+  await inputs.nth(1).fill('2400');
+  await inputs.nth(2).fill('150');
+  await inputs.nth(3).fill('45');
+  if (goal !== 'Build muscle') await inputs.nth(4).fill('30');
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByText('Join your league').waitFor();
+}
+
+try {
+  console.log('Two phones, one league');
+  const alice = await phone();
+  const bob = await phone();
+
+  await signUp(alice, 'alice', 'Alice', 'Lose weight');
+  await signUp(bob, 'bob', 'Bob', 'Build muscle');
+  ok(true, 'both players signed in and set goals and targets');
+
+  // Alice creates the league
+  await alice.getByRole('button', { name: 'Create a league' }).click();
+  await alice.locator('input').first().fill('Test League');
+  await alice.getByRole('button', { name: 'Create league' }).click();
+  await alice.getByText('DAILY SCORE').waitFor();
+  await alice.getByRole('link', { name: 'Profile' }).click();
+  const code = (await alice.locator('.code-box').first().textContent()).replace('-', '').trim();
+  ok(/^[A-HJ-NP-Z2-9]{10}$/.test(code), `league created with a 10-character invite code (${code})`);
+
+  // Bob joins with the code
+  await bob.locator('input').first().fill(code);
+  await bob.getByRole('button', { name: 'Join league' }).click();
+  await bob.getByText('DAILY SCORE').waitFor();
+  ok(true, 'Bob joined with the invite code');
+
+  // Alice (admin) starts the season
+  await alice.getByRole('link', { name: 'League' }).click();
+  await alice.getByText('Start the season').waitFor();
+  await alice.getByRole('button', { name: /Start season/ }).click();
+  await alice.getByText('Season scheduled').waitFor();
+  ok(true, 'admin started the season');
+
+  const aliceUid = await alice.evaluate(() => window.__test.uid());
+  const bobUid = await bob.evaluate(() => window.__test.uid());
+  const leagueId = await alice.evaluate(async (uid) => {
+    const r = await fetch(`http://127.0.0.1:8080/v1/projects/demo-lockedin/databases/(default)/documents/users/${uid}`, {
+      headers: { Authorization: `Bearer ${await window.__test.token()}` },
+    });
+    return (await r.json()).fields.leagueId.stringValue;
+  }, aliceUid);
+
+  // If today isn't a Monday the season starts next week. Move it to this week
+  // (test-only, using the emulator's admin access) so we can see live points.
+  const monday = mondayOf(torontoToday());
+  await fetch(`${FS}/leagues/${leagueId}?updateMask.fieldPaths=seasonStart&updateMask.fieldPaths=schedule`, {
+    method: 'PATCH',
+    headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      fields: {
+        seasonStart: { stringValue: monday },
+        schedule: {
+          mapValue: {
+            fields: {
+              [monday]: {
+                arrayValue: {
+                  values: [{ mapValue: { fields: { a: { stringValue: aliceUid }, b: { stringValue: bobUid } } } }],
+                },
+              },
+            },
+          },
+        },
+      },
+    }),
+  });
+
+  // Bob opens his matchup and watches
+  await bob.getByRole('link', { name: 'Matchup' }).click();
+  await bob.locator('.vs-card').waitFor();
+  const aliceScoreOnBob = () => bob.locator('.vs-side').first().locator('.vs-score').textContent();
+  const sideNames = await bob.locator('.vs-name').allTextContents();
+  ok(sideNames.includes('Alice') && sideNames.includes('Bob'), `Bob's matchup is against Alice (${sideNames.join(' vs ')})`);
+
+  const scoreFor = async (name) => {
+    const sides = bob.locator('.vs-side');
+    for (let i = 0; i < 2; i++) {
+      if ((await sides.nth(i).locator('.vs-name').textContent()) === name) return Number(await sides.nth(i).locator('.vs-score').textContent());
+    }
+    return NaN;
+  };
+  const before = await scoreFor('Alice');
+
+  // Alice logs food on her phone
+  await alice.getByRole('link', { name: 'Today' }).click();
+  await alice.getByRole('button', { name: 'Log food' }).first().click();
+  await alice.locator('.sheet input').nth(0).fill('Chicken and rice');
+  await alice.locator('.sheet input').nth(1).fill('2100');
+  await alice.locator('.sheet input').nth(2).fill('150');
+  await alice.getByRole('button', { name: 'Log food' }).last().click();
+  await alice.getByText('Chicken and rice logged').waitFor();
+  ok(true, 'Alice logged food');
+
+  // Bob's screen updates live, no reload
+  let after = before;
+  for (let i = 0; i < 40 && !(after > before); i++) {
+    await bob.waitForTimeout(250);
+    after = await scoreFor('Alice');
+  }
+  ok(after > before, `Bob sees Alice's score update live, no reload (${before} → rising)`);
+  await bob.waitForTimeout(1500); // let the count-up animation finish
+  // Lose weight: calories in range 31 + protein at target 21 = 52 for today (Monday-only average if today is Monday)
+  const todayIdx = (new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Toronto' })).getDay() + 6) % 7;
+  const expectedAlice = 52 / (todayIdx + 1);
+  const settledAlice = await scoreFor('Alice');
+  ok(Math.abs(settledAlice - expectedAlice) < 0.06, `Alice's live week score is exactly right (${settledAlice}, expected ${expectedAlice.toFixed(1)})`);
+
+  // Bob logs a workout, Alice sees it
+  await bob.getByRole('link', { name: 'Today' }).click();
+  await bob.getByRole('button', { name: 'Log workout' }).first().click();
+  await bob.locator('.sheet .grid-3 button', { hasText: 'Strength' }).click();
+  await bob.locator('.sheet .chips button', { hasText: '45' }).click();
+  await bob.locator('.sheet .segmented button', { hasText: 'Hard' }).click();
+  await bob.getByRole('button', { name: 'Log workout' }).last().click();
+  await bob.getByText(/Strength logged, 45 min, Hard/).waitFor();
+  ok(true, 'Bob logged a workout (banner shown)');
+
+  await alice.getByRole('link', { name: 'Matchup' }).click();
+  await alice.locator('.vs-card').waitFor();
+  let bobOnAlice = 0;
+  for (let i = 0; i < 40 && !(bobOnAlice > 0); i++) {
+    await alice.waitForTimeout(250);
+    const sides = alice.locator('.vs-side');
+    for (let k = 0; k < 2; k++) {
+      if ((await sides.nth(k).locator('.vs-name').textContent()) === 'Bob') bobOnAlice = Number(await sides.nth(k).locator('.vs-score').textContent());
+    }
+  }
+  ok(bobOnAlice > 0, `Alice sees Bob's points live`);
+  await alice.waitForTimeout(1500);
+  const sidesA = alice.locator('.vs-side');
+  for (let k = 0; k < 2; k++) {
+    if ((await sidesA.nth(k).locator('.vs-name').textContent()) === 'Bob') bobOnAlice = Number(await sidesA.nth(k).locator('.vs-score').textContent());
+  }
+  // Build muscle: 45 of 45 min, hard = full 48 strength points
+  const dayIdx = (new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Toronto' })).getDay() + 6) % 7;
+  ok(Math.abs(bobOnAlice - 48 / (dayIdx + 1)) < 0.06, `Bob's score on Alice's phone is exactly right (${bobOnAlice})`);
+
+  // Privacy: Bob tries to read Alice's food and targets with his own login
+  const peek = await bob.evaluate(
+    async ([aliceId]) => {
+      const t = await window.__test.token();
+      const get = async (path) =>
+        (await fetch(`http://127.0.0.1:8080/v1/projects/demo-lockedin/databases/(default)/documents/${path}`, { headers: { Authorization: `Bearer ${t}` } })).status;
+      return { foods: await get(`users/${aliceId}/foods`), profile: await get(`users/${aliceId}`) };
+    },
+    [aliceUid],
+  );
+  ok(peek.foods === 403 && peek.profile === 403, `Bob CANNOT read Alice's food or targets (HTTP ${peek.foods}, ${peek.profile})`);
+
+  // And nothing about food is in the shared score data Bob can read
+  const shared = await bob.evaluate(async ([lid]) => {
+    const t = await window.__test.token();
+    const r = await fetch(`http://127.0.0.1:8080/v1/projects/demo-lockedin/databases/(default)/documents/leagues/${lid}/scores`, { headers: { Authorization: `Bearer ${t}` } });
+    return JSON.stringify(await r.json());
+  }, [leagueId]);
+  ok(!/Chicken|2100|protein"/.test(shared), 'shared league data holds only points, no food names or calories');
+} catch (e) {
+  console.error(e);
+  failures++;
+  if (process.env.E2E_SHOTS) {
+    const pages = browser.contexts().map((c) => c.pages()[0]);
+    for (const [i, p] of pages.entries()) await p?.screenshot({ path: `${process.env.E2E_SHOTS}/fail-${i}.png` });
+  }
+} finally {
+  await browser.close();
+  stopVite();
+}
+
+console.log(failures ? `\n${failures} check(s) failed` : '\nAll end-to-end checks passed');
+process.exit(failures ? 1 : 0);

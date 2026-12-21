@@ -1,10 +1,34 @@
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
-export default defineConfig({
+/**
+ * Writes Netlify's _redirects file at build time:
+ *  - /__/auth/* and /__/firebase/* go to Firebase, so Google sign-in runs on
+ *    your own domain (needed for iPhone Safari and home-screen apps).
+ *  - everything else serves the app.
+ */
+function netlifyRedirects(projectId: string | undefined): Plugin {
+  return {
+    name: 'netlify-redirects',
+    apply: 'build',
+    generateBundle() {
+      const lines = projectId
+        ? [
+            `/__/auth/*      https://${projectId}.firebaseapp.com/__/auth/:splat      200!`,
+            `/__/firebase/*  https://${projectId}.firebaseapp.com/__/firebase/:splat  200!`,
+          ]
+        : [];
+      lines.push('/*  /index.html  200');
+      this.emitFile({ type: 'asset', fileName: '_redirects', source: lines.join('\n') + '\n' });
+    },
+  };
+}
+
+export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
+    netlifyRedirects(loadEnv(mode, process.cwd(), 'VITE_').VITE_FIREBASE_PROJECT_ID),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
@@ -31,8 +55,9 @@ export default defineConfig({
       },
     }),
   ],
+  build: { chunkSizeWarningLimit: 900 },
   test: {
     include: ['src/**/*.test.ts'],
     environment: 'node',
   },
-});
+}));
