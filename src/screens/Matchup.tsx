@@ -299,7 +299,7 @@ function LeagueMatchups({ lv, pairs, week, today, uid, onOpen }: { lv: LeagueVie
           <button key={p.a + (p.b ?? 'bye')} className="card mini-match" onClick={() => onOpen(p)}>
             <span className="p">
               <Avatar name={a?.name ?? ''} photo={a?.photoURL} size={32} seed={p.a} />
-              <span>{a?.name}</span>
+              <span>{a?.name.split(' ')[0]}</span>
             </span>
             {p.b ? (
               <span className="s num">
@@ -312,7 +312,7 @@ function LeagueMatchups({ lv, pairs, week, today, uid, onOpen }: { lv: LeagueVie
             )}
             <span className="p right">
               {b && <Avatar name={b.name} photo={b.photoURL} size={32} seed={b.uid} />}
-              <span>{b?.name ?? ''}</span>
+              <span>{b?.name.split(' ')[0] ?? ''}</span>
             </span>
           </button>
         );

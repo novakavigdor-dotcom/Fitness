@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CATEGORY_MAXES, DayPoints, ZERO_DAY, dayPoints, dayTotal, scoreWeek, type Goal, type Targets } from '../scoring/scoring';
+import { CATEGORY_MAXES, DayPoints, ZERO_DAY, dayPoints, scoreWeek, type Goal, type Targets } from '../scoring/scoring';
 import { ScoreBook, computeSeason, rankStandings, type PlayerSummary } from '../lib/league';
-import { addDays, editableDates, mondayOf, torontoDate, weekDates } from '../lib/time';
+import { addDays, mondayOf, torontoDate, weekDates } from '../lib/time';
 
 /** How many past days of private logs each phone keeps loaded. */
 export const LOG_WINDOW_DAYS = 14;
@@ -92,13 +92,4 @@ export function useLeagueView(today: string): LeagueView | null {
 export function maxesFor(member: Member | undefined, monday: string) {
   const g = memberGoalFor(member, monday)?.goal ?? 'balanced';
   return { goal: g, maxes: CATEGORY_MAXES[g] };
-}
-
-export function totalOf(p: DayPoints | undefined): number {
-  return p ? dayTotal(p) : 0;
-}
-
-/** Dates whose points can still be saved. */
-export function useEditableDates(now: Date): string[] {
-  return editableDates(now);
 }
