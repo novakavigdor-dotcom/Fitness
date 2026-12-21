@@ -9,6 +9,10 @@
 
 [build.environment]
   NODE_VERSION = "22"
+  # These are public by design (they ship to every phone), so the secrets scan
+  # shouldn't fail the build if they're marked secret. STRAVA_CLIENT_SECRET is
+  # still scanned: it's only used by the server function, never in the site.
+  SECRETS_SCAN_OMIT_KEYS = "VITE_FIREBASE_API_KEY,VITE_FIREBASE_AUTH_DOMAIN,VITE_FIREBASE_PROJECT_ID,VITE_FIREBASE_STORAGE_BUCKET,VITE_FIREBASE_MESSAGING_SENDER_ID,VITE_FIREBASE_APP_ID,VITE_STRAVA_CLIENT_ID"
 
 # Redirects (including the Firebase sign-in proxy) are written to dist/_redirects
 # by vite.config.ts using VITE_FIREBASE_PROJECT_ID.
