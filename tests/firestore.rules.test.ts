@@ -1,0 +1,378 @@
+/**
+ * Security rules tests. Run with: npm run test:rules
+ * (starts the Firestore emulator, runs these tests, stops it).
+ */
+import { readFileSync } from 'node:fs';
+import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
+import {
+  assertFails,
+  assertSucceeds,
+  initializeTestEnvironment,
+  type RulesTestEnvironment,
+} from '@firebase/rules-unit-testing';
+import {
+  arrayRemove,
+  arrayUnion,
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  writeBatch,
+  type Firestore,
+} from 'firebase/firestore';
+import { addDays, currentMonday, isLocked, mondayOf, nextMonday, torontoDate } from '../src/lib/time';
+
+let env: RulesTestEnvironment;
+
+const LID = 'league1';
+const CODE = 'ABCDEFGH23';
+const TODAY = torontoDate();
+const MONDAY = currentMonday();
+const NEXT_MONDAY = nextMonday();
+const OLD_MONDAY = addDays(MONDAY, -7);
+
+const db = (uid: string): Firestore => env.authenticatedContext(uid).firestore() as unknown as Firestore;
+const anon = (): Firestore => env.unauthenticatedContext().firestore() as unknown as Firestore;
+const pts = (p: Partial<Record<'cal' | 'pro' | 'str' | 'car' | 'bon', number>> = {}) => ({
+  cal: 0, pro: 0, str: 0, car: 0, bon: 0, ...p,
+});
+
+async function seed(opts: { status?: 'setup' | 'active'; members?: string[] } = {}) {
+  const members = opts.members ?? ['alice', 'bob'];
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const fs = ctx.firestore();
+    await setDoc(doc(fs, 'leagues', LID), {
+      name: 'Test League',
+      adminUid: 'alice',
+      memberUids: members,
+      status: opts.status ?? 'setup',
+      inviteCode: CODE,
+      createdAt: 1,
+    });
+    await setDoc(doc(fs, 'inviteCodes', CODE), { leagueId: LID, createdBy: 'alice' });
+    for (const uid of members) {
+      await setDoc(doc(fs, 'leagues', LID, 'members', uid), {
+        uid,
+        name: uid,
+        photoURL: null,
+        goals: { [OLD_MONDAY]: 'balanced' },
+        joinedWith: CODE,
+        joinedAt: 1,
+      });
+    }
+    await setDoc(doc(fs, 'users', 'alice'), { displayName: 'Alice', leagueId: LID });
+    await setDoc(doc(fs, 'users', 'alice', 'foods', 'f1'), { date: TODAY, name: 'Oats', cal: 400, protein: 20, createdAt: 1 });
+  });
+}
+
+function scoreDoc(uid: string, week: string, date: string | null, p = pts(), extra: Record<string, unknown> = {}) {
+  return {
+    uid,
+    week,
+    goal: 'balanced',
+    goalFrom: OLD_MONDAY,
+    days: date ? { [date]: p } : {},
+    ...(date ? { lastDate: date } : {}),
+    ...extra,
+  };
+}
+
+beforeAll(async () => {
+  env = await initializeTestEnvironment({
+    projectId: 'demo-lockedin',
+    firestore: { rules: readFileSync('firestore.rules', 'utf8'), host: '127.0.0.1', port: 8080 },
+  });
+});
+afterAll(async () => env?.cleanup());
+beforeEach(async () => {
+  await env.clearFirestore();
+  await seed();
+});
+
+describe('private data', () => {
+  it('a user can read and write their own food', async () => {
+    const alice = db('alice');
+    await assertSucceeds(getDoc(doc(alice, 'users', 'alice', 'foods', 'f1')));
+    await assertSucceeds(
+      setDoc(doc(alice, 'users', 'alice', 'foods', 'f2'), { date: TODAY, name: 'Eggs', cal: 300, protein: 25, createdAt: 2 }),
+    );
+  });
+
+  it("another user CANNOT read someone else's food", async () => {
+    const bob = db('bob');
+    await assertFails(getDoc(doc(bob, 'users', 'alice', 'foods', 'f1')));
+    await assertFails(getDocs(collection(bob, 'users', 'alice', 'foods')));
+    await assertFails(getDoc(doc(bob, 'users', 'alice')));
+    await assertFails(getDocs(collection(bob, 'users', 'alice', 'workouts')));
+    await assertFails(getDocs(collection(bob, 'users', 'alice', 'savedMeals')));
+  });
+
+  it("another user cannot write or delete someone else's food", async () => {
+    const bob = db('bob');
+    await assertFails(setDoc(doc(bob, 'users', 'alice', 'foods', 'x'), { date: TODAY, name: 'Hack', cal: 1, protein: 1, createdAt: 1 }));
+    await assertFails(deleteDoc(doc(bob, 'users', 'alice', 'foods', 'f1')));
+  });
+
+  it('signed-out visitors can read nothing', async () => {
+    await assertFails(getDoc(doc(anon(), 'users', 'alice', 'foods', 'f1')));
+    await assertFails(getDoc(doc(anon(), 'leagues', LID)));
+    await assertFails(getDoc(doc(anon(), 'inviteCodes', CODE)));
+  });
+
+  it('food for a locked day or a future day cannot be added', async () => {
+    const alice = db('alice');
+    const food = (date: string) => ({ date, name: 'x', cal: 100, protein: 5, createdAt: 1 });
+    await assertFails(setDoc(doc(alice, 'users', 'alice', 'foods', 'old'), food(addDays(TODAY, -3))));
+    await assertFails(setDoc(doc(alice, 'users', 'alice', 'foods', 'future'), food(addDays(TODAY, 1))));
+    const yesterday = addDays(TODAY, -1);
+    const write = setDoc(doc(alice, 'users', 'alice', 'foods', 'y'), food(yesterday));
+    await (isLocked(yesterday) ? assertFails(write) : assertSucceeds(write));
+  });
+
+  it('bad food data is refused', async () => {
+    const alice = db('alice');
+    await assertFails(setDoc(doc(alice, 'users', 'alice', 'foods', 'b1'), { date: TODAY, name: 'x', cal: -5, protein: 0, createdAt: 1 }));
+    await assertFails(setDoc(doc(alice, 'users', 'alice', 'foods', 'b2'), { date: TODAY, name: 'x', cal: 5, protein: 0, weight: 80, createdAt: 1 }));
+  });
+});
+
+describe('invite codes and leagues', () => {
+  it('a code can be looked up but codes and leagues cannot be listed', async () => {
+    const carol = db('carol');
+    await assertSucceeds(getDoc(doc(carol, 'inviteCodes', CODE)));
+    await assertFails(getDocs(collection(carol, 'inviteCodes')));
+    await assertFails(getDocs(collection(carol, 'leagues')));
+    await assertFails(getDocs(collection(db('alice'), 'leagues')));
+  });
+
+  it('non-members cannot read a league or its data', async () => {
+    const carol = db('carol');
+    await assertFails(getDoc(doc(carol, 'leagues', LID)));
+    await assertFails(getDocs(collection(carol, 'leagues', LID, 'members')));
+    await assertFails(getDocs(collection(carol, 'leagues', LID, 'scores')));
+    await assertFails(getDocs(collection(carol, 'leagues', LID, 'messages')));
+  });
+
+  it('members can read league data', async () => {
+    const bob = db('bob');
+    await assertSucceeds(getDoc(doc(bob, 'leagues', LID)));
+    await assertSucceeds(getDocs(collection(bob, 'leagues', LID, 'members')));
+    await assertSucceeds(getDocs(collection(bob, 'leagues', LID, 'scores')));
+  });
+
+  it('anyone can create a league with a fresh code', async () => {
+    const dave = db('dave');
+    const b = writeBatch(dave);
+    b.set(doc(dave, 'leagues', 'L2'), { name: 'Dave League', adminUid: 'dave', memberUids: ['dave'], status: 'setup', inviteCode: 'ZZZZZZZZ22', createdAt: 1 });
+    b.set(doc(dave, 'inviteCodes', 'ZZZZZZZZ22'), { leagueId: 'L2', createdBy: 'dave' });
+    b.set(doc(dave, 'leagues', 'L2', 'members', 'dave'), { uid: 'dave', name: 'Dave', photoURL: null, goals: { [MONDAY]: 'build' }, joinedWith: 'ZZZZZZZZ22', joinedAt: 1 });
+    await assertSucceeds(b.commit());
+  });
+
+  it('a short, guessable code is refused', async () => {
+    const dave = db('dave');
+    const b = writeBatch(dave);
+    b.set(doc(dave, 'leagues', 'L3'), { name: 'x', adminUid: 'dave', memberUids: ['dave'], status: 'setup', inviteCode: 'AAAA', createdAt: 1 });
+    b.set(doc(dave, 'inviteCodes', 'AAAA'), { leagueId: 'L3', createdBy: 'dave' });
+    await assertFails(b.commit());
+  });
+
+  it('you cannot take over an existing code', async () => {
+    const dave = db('dave');
+    await assertFails(setDoc(doc(dave, 'inviteCodes', CODE), { leagueId: 'mine', createdBy: 'dave' }));
+  });
+
+  const join = (uid: string, code: string) => {
+    const fs = db(uid);
+    const b = writeBatch(fs);
+    b.update(doc(fs, 'leagues', LID), { memberUids: arrayUnion(uid) });
+    b.set(doc(fs, 'leagues', LID, 'members', uid), { uid, name: uid, photoURL: null, goals: { [MONDAY]: 'lose' }, joinedWith: code, joinedAt: 1 });
+    return b.commit();
+  };
+
+  it('joining with the right code works', async () => {
+    await assertSucceeds(join('carol', CODE));
+  });
+
+  it('joining with a wrong code fails', async () => {
+    await assertFails(join('carol', 'WRONGCODE2'));
+  });
+
+  it('you cannot add someone else to a league', async () => {
+    const carol = db('carol');
+    await assertFails(updateDoc(doc(carol, 'leagues', LID), { memberUids: arrayUnion('mallory') }));
+  });
+
+  it('a league is capped at 12 players', async () => {
+    await env.clearFirestore();
+    await seed({ members: Array.from({ length: 12 }, (_, i) => (i === 0 ? 'alice' : `p${i}`)) });
+    await assertFails(join('carol', CODE));
+  });
+
+  it('nobody can join after the season starts', async () => {
+    await env.clearFirestore();
+    await seed({ status: 'active' });
+    await assertFails(join('carol', CODE));
+  });
+});
+
+describe('admin powers', () => {
+  it('only the admin can remove a member', async () => {
+    await assertFails(updateDoc(doc(db('bob'), 'leagues', LID), { memberUids: arrayRemove('alice') }));
+    await assertSucceeds(updateDoc(doc(db('alice'), 'leagues', LID), { memberUids: arrayRemove('bob') }));
+  });
+
+  it('only the admin can start the season', async () => {
+    const start = { status: 'active', seasonStart: NEXT_MONDAY, weeks: 1, schedule: { [NEXT_MONDAY]: [{ a: 'alice', b: 'bob' }] } };
+    await assertFails(updateDoc(doc(db('bob'), 'leagues', LID), start));
+    await assertSucceeds(updateDoc(doc(db('alice'), 'leagues', LID), start));
+  });
+
+  it('the season start must be a Monday and the schedule cannot be rewritten later', async () => {
+    const tuesday = addDays(NEXT_MONDAY, 1);
+    await assertFails(updateDoc(doc(db('alice'), 'leagues', LID), { status: 'active', seasonStart: tuesday, weeks: 1, schedule: {} }));
+    await assertSucceeds(updateDoc(doc(db('alice'), 'leagues', LID), { status: 'active', seasonStart: NEXT_MONDAY, weeks: 1, schedule: {} }));
+    await assertFails(updateDoc(doc(db('alice'), 'leagues', LID), { schedule: { [NEXT_MONDAY]: [] } }));
+  });
+
+  it('the admin cannot add people directly', async () => {
+    await assertFails(updateDoc(doc(db('alice'), 'leagues', LID), { memberUids: arrayUnion('mallory') }));
+  });
+
+  it("a member cannot make themselves admin", async () => {
+    await assertFails(updateDoc(doc(db('bob'), 'leagues', LID), { adminUid: 'bob' }));
+  });
+
+  it('only the admin can mark another member as removed', async () => {
+    await assertFails(updateDoc(doc(db('bob'), 'leagues', LID, 'members', 'alice'), { removedFrom: MONDAY }));
+    await assertSucceeds(updateDoc(doc(db('alice'), 'leagues', LID, 'members', 'bob'), { removedFrom: MONDAY }));
+  });
+});
+
+describe('scores', () => {
+  const ref = (fs: Firestore, uid: string, week: string) => doc(fs, 'leagues', LID, 'scores', `${uid}_${week}`);
+
+  it("a player can write their own points for today", async () => {
+    const alice = db('alice');
+    await assertSucceeds(setDoc(ref(alice, 'alice', MONDAY), scoreDoc('alice', MONDAY, TODAY, pts({ cal: 26, pro: 13.37, bon: 15 }))));
+  });
+
+  it("a player cannot write someone else's points", async () => {
+    const bob = db('bob');
+    await assertFails(setDoc(ref(bob, 'alice', MONDAY), scoreDoc('alice', MONDAY, TODAY, pts({ cal: 1 }))));
+    await assertFails(setDoc(ref(bob, 'alice', MONDAY), scoreDoc('bob', MONDAY, TODAY, pts({ cal: 1 }))));
+  });
+
+  it('non-members cannot write points', async () => {
+    await assertFails(setDoc(ref(db('carol'), 'carol', MONDAY), scoreDoc('carol', MONDAY, TODAY)));
+  });
+
+  it('points cannot go over a category max', async () => {
+    const alice = db('alice');
+    await assertFails(setDoc(ref(alice, 'alice', MONDAY), scoreDoc('alice', MONDAY, TODAY, pts({ cal: 27 }))));
+    await assertFails(setDoc(ref(alice, 'alice', MONDAY), scoreDoc('alice', MONDAY, TODAY, pts({ bon: 16 }))));
+    await assertFails(setDoc(ref(alice, 'alice', MONDAY), scoreDoc('alice', MONDAY, TODAY, pts({ str: -1 }))));
+  });
+
+  it('a different goal with bigger maxes cannot be claimed', async () => {
+    const alice = db('alice');
+    // alice's goal is balanced (strength max 28); build muscle would allow 48
+    await assertFails(
+      setDoc(ref(alice, 'alice', MONDAY), { ...scoreDoc('alice', MONDAY, TODAY, pts({ str: 48 })), goal: 'build' }),
+    );
+  });
+
+  it('locked days cannot be changed', async () => {
+    const alice = db('alice');
+    const old = addDays(TODAY, -3);
+    await assertFails(setDoc(ref(alice, 'alice', mondayOf(old)), scoreDoc('alice', mondayOf(old), old, pts({ cal: 5 }))));
+  });
+
+  it('yesterday locks at noon Toronto time', async () => {
+    const alice = db('alice');
+    const y = addDays(TODAY, -1);
+    const write = setDoc(ref(alice, 'alice', mondayOf(y)), scoreDoc('alice', mondayOf(y), y, pts({ cal: 5 })));
+    await (isLocked(y) ? assertFails(write) : assertSucceeds(write));
+  });
+
+  it('future days cannot be scored', async () => {
+    const alice = db('alice');
+    const tomorrow = addDays(TODAY, 1);
+    await assertFails(setDoc(ref(alice, 'alice', mondayOf(tomorrow)), scoreDoc('alice', mondayOf(tomorrow), tomorrow, pts({ cal: 5 }))));
+  });
+
+  it('a locked day already saved cannot be edited later', async () => {
+    const old = addDays(TODAY, -3);
+    const week = mondayOf(old);
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'leagues', LID, 'scores', `alice_${week}`), scoreDoc('alice', week, old, pts({ cal: 5 })));
+    });
+    const alice = db('alice');
+    await assertFails(setDoc(ref(alice, 'alice', week), { lastDate: old, days: { [old]: pts({ cal: 26 }) } }, { merge: true }));
+  });
+
+  it('only one day can change per write', async () => {
+    const alice = db('alice');
+    const y = addDays(TODAY, -1);
+    await assertFails(
+      setDoc(ref(alice, 'alice', MONDAY), { ...scoreDoc('alice', MONDAY, TODAY), days: { [TODAY]: pts(), [y]: pts() } }),
+    );
+  });
+
+  it('wins or records can never be written', async () => {
+    const alice = db('alice');
+    await assertFails(setDoc(ref(alice, 'alice', MONDAY), { ...scoreDoc('alice', MONDAY, TODAY), wins: 12 }));
+    await assertFails(updateDoc(doc(alice, 'leagues', LID), { record: '12-0' }));
+    await assertFails(setDoc(doc(alice, 'leagues', LID, 'members', 'alice'), { wins: 5 }, { merge: true }));
+  });
+
+  it('rest days for next week can be set; this week is locked once it starts', async () => {
+    const alice = db('alice');
+    await assertSucceeds(setDoc(ref(alice, 'alice', NEXT_MONDAY), scoreDoc('alice', NEXT_MONDAY, null, pts(), { restDays: [2, 5] })));
+    await assertFails(setDoc(ref(alice, 'alice', MONDAY), scoreDoc('alice', MONDAY, null, pts(), { restDays: [2] })));
+  });
+
+  it('at most 3 rest days a week', async () => {
+    const alice = db('alice');
+    await assertFails(setDoc(ref(alice, 'alice', NEXT_MONDAY), scoreDoc('alice', NEXT_MONDAY, null, pts(), { restDays: [0, 1, 2, 3] })));
+    await assertFails(setDoc(ref(alice, 'alice', NEXT_MONDAY), scoreDoc('alice', NEXT_MONDAY, null, pts(), { restDays: [9] })));
+  });
+
+  it('the week id must be a Monday', async () => {
+    const alice = db('alice');
+    const notMonday = addDays(MONDAY, 1);
+    await assertFails(setDoc(ref(alice, 'alice', notMonday), scoreDoc('alice', notMonday, null)));
+  });
+});
+
+describe('goal changes', () => {
+  const member = (fs: Firestore) => doc(fs, 'leagues', LID, 'members', 'alice');
+  it('start on a future Monday', async () => {
+    await assertSucceeds(updateDoc(member(db('alice')), { goals: { [OLD_MONDAY]: 'balanced', [NEXT_MONDAY]: 'build' }, goalChangeFrom: NEXT_MONDAY }));
+  });
+  it('cannot be back-dated to this week', async () => {
+    await assertFails(updateDoc(member(db('alice')), { goals: { [OLD_MONDAY]: 'balanced', [MONDAY]: 'build' }, goalChangeFrom: MONDAY }));
+  });
+  it("cannot be made for someone else", async () => {
+    await assertFails(updateDoc(member(db('bob')), { goals: { [OLD_MONDAY]: 'balanced', [NEXT_MONDAY]: 'build' }, goalChangeFrom: NEXT_MONDAY }));
+  });
+});
+
+describe('chat', () => {
+  it('members can post as themselves', async () => {
+    const bob = db('bob');
+    await assertSucceeds(setDoc(doc(bob, 'leagues', LID, 'messages', 'm1'), { uid: 'bob', text: 'Locked in.', createdAt: serverTimestamp() }));
+  });
+  it('nobody can post as someone else', async () => {
+    const bob = db('bob');
+    await assertFails(setDoc(doc(bob, 'leagues', LID, 'messages', 'm2'), { uid: 'alice', text: 'hi', createdAt: serverTimestamp() }));
+  });
+  it('non-members cannot post', async () => {
+    const carol = db('carol');
+    await assertFails(setDoc(doc(carol, 'leagues', LID, 'messages', 'm3'), { uid: 'carol', text: 'hi', createdAt: serverTimestamp() }));
+  });
+});
