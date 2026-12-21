@@ -9,3 +9,14 @@ export const firebaseConfig = {
 };
 
 export const firebaseConfigured = Boolean(firebaseConfig.apiKey && firebaseConfig.projectId && firebaseConfig.appId);
+
+/** Names of the required settings this build didn't receive (shown on the sign-in screen). */
+export const missingFirebaseKeys = (
+  [
+    ['VITE_FIREBASE_API_KEY', firebaseConfig.apiKey],
+    ['VITE_FIREBASE_PROJECT_ID', firebaseConfig.projectId],
+    ['VITE_FIREBASE_APP_ID', firebaseConfig.appId],
+  ] as const
+)
+  .filter(([, v]) => !v)
+  .map(([k]) => k);

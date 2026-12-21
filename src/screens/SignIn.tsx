@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Logo } from '../components/icons';
-import { firebaseConfigured } from '../data/config';
+import { firebaseConfigured, missingFirebaseKeys } from '../data/config';
 
 export function SignIn({ onDemo, onSignIn }: { onDemo: () => void; onSignIn?: () => Promise<void> }) {
   const [busy, setBusy] = useState(false);
@@ -32,6 +32,11 @@ export function SignIn({ onDemo, onSignIn }: { onDemo: () => void; onSignIn?: ()
         ) : (
           <div className="card hint">
             Firebase isn't connected yet, so sign-in is off. Follow the README to add your Firebase keys. Until then you can explore the demo.
+            {missingFirebaseKeys.length > 0 && (
+              <div style={{ marginTop: 8, fontSize: 12, opacity: 0.8 }}>
+                Missing from this build: {missingFirebaseKeys.join(', ')}
+              </div>
+            )}
           </div>
         )}
         <button className="btn btn-ghost btn-block" onClick={onDemo}>
