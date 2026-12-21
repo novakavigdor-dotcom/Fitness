@@ -18,6 +18,7 @@ Fantasy football, but the players are you and your friends. You earn points from
 4. [Make Google sign-in work on phones](#4-make-google-sign-in-work-on-phones-important)
 5. [Install it on your phone](#5-install-it-on-your-phone)
 6. [Your first real test with a friend](#6-your-first-real-test-with-a-friend)
+   - [Optional: watch sync with Strava](#optional-watch-sync-with-strava-about-10-minutes)
 7. [Running the tests](#7-running-the-tests)
 8. [How it works](#8-how-it-works)
 9. [Troubleshooting](#9-troubleshooting)
@@ -149,15 +150,56 @@ Do this once with two phones to make sure everything is connected.
 5. Once the season has started, log some food on phone A. Open **Matchup** on phone B: phone A's score should change within a few seconds, without refreshing.
 6. On phone B, tap phone A's player on the **League** screen: you'll see the record and points, but never food or workouts.
 
+### Optional: watch sync with Strava (about 10 minutes)
+
+Web apps can't read Apple Health or a watch directly, but almost every watch (Apple Watch, Garmin, Fitbit, Samsung, Coros, Polar, Suunto) can send workouts to **Strava**. Locked In can pull them from there. Until you do these steps, the **Watch sync** card stays hidden.
+
+**A. Create a Strava app (once, by the admin)**
+
+1. Sign in at https://www.strava.com and go to https://www.strava.com/settings/api.
+2. Fill in the form:
+   - **Application Name:** `Locked In`
+   - **Category:** Training
+   - **Website:** your Netlify address, e.g. `https://fitness-fantas.netlify.app`
+   - **Authorization Callback Domain:** the same address *without* `https://`, e.g. `fitness-fantas.netlify.app`
+3. Agree to the terms, click **Create**, and upload any square image as the icon (Strava asks for one).
+4. The page now shows a **Client ID** (a number) and a **Client Secret** (click **Show**). Keep this tab open.
+
+**B. Add two Netlify variables**
+
+Netlify → your project → **Project configuration → Environment variables → Add a variable**:
+
+| Key | Value | Secret? |
+| --- | ----- | ------- |
+| `VITE_STRAVA_CLIENT_ID` | the Client ID number | **No** (it's public, like the Firebase keys) |
+| `STRAVA_CLIENT_SECRET` | the Client Secret | **Yes**: tick "Contains secret values" |
+
+The secret is only used by a tiny Netlify Function (`netlify/functions/strava.mts`) and never reaches anyone's phone. Then **Deploys → Trigger deploy → Deploy site**.
+
+**C. Let your friends connect**
+
+New Strava apps start with room for only **1 connected athlete** (you). On the Strava API page, look at **Athlete Capacity**. To let the whole league connect, use the link there to request more (Strava's developer program form). Until it's approved, friends see an error from Strava when they tap Connect.
+
+**D. Connect**
+
+Each player: **Profile → Watch sync → Connect with Strava → Authorize**. Make sure your watch app is set to upload to Strava.
+
+- New workouts come in when you open the app (and every 15 minutes while it's open), or tap **Sync now**.
+- Like anything you log, they only count for today, or yesterday until noon. Workouts that reach Strava later than that aren't added.
+- Gym, CrossFit, HIIT, Pilates and "Workout" count as **strength**; yoga as the **stretch** bonus; walks as the **walk** bonus; everything else (runs, rides, swims, hikes, sports…) as **cardio**. Activities under 5 minutes are skipped.
+- Effort comes from Strava's "How did it feel?" rating if you set one, otherwise **Medium**. Tap the workout on Today to change it.
+- Only type, date, length, title and that rating are used. Maps, GPS, locations and heart rate are stripped by the function before they reach the app. Friends still only see points.
+- **Disconnect** in Profile (or in Strava → Settings → My Apps) removes access. Workouts already added stay; delete them like any log. Deleting your account disconnects Strava too.
+
 ---
 
 ## 7. Running the tests
 
 | Command              | What it checks                                                                 | Needs |
 | -------------------- | ------------------------------------------------------------------------------ | ----- |
-| `npm test`           | Scoring, rest days, weeks, Toronto time and daylight saving, schedule, standings, win chance, invite codes | Node only |
+| `npm test`           | Scoring, rest days, weeks, Toronto time and daylight saving, schedule, standings, win chance, invite codes, Strava import rules and the Strava function (GPS stripped, secret never returned) | Node only |
 | `npm run test:rules` | The security rules, on the Firebase emulator: privacy (including another user trying to read your food), max points, locked days, admin powers, invite codes | Java 25 or newer |
-| `npm run test:e2e`   | Two players on two separate browsers, using the real app against the emulators: sign-up, create and join a league, start the season, live score updates, and privacy | Java 25+, plus Playwright (`npx playwright install chromium`) |
+| `npm run test:e2e`   | Two players on two separate browsers, using the real app against the emulators: sign-up, create and join a league, start the season, live score updates, privacy, and Strava connect + sync (with Strava stood in for) | Java 25+, plus Playwright (`npx playwright install chromium`) |
 | `npm run typecheck`  | TypeScript types                                                               | Node only |
 
 Install Java from https://adoptium.net (pick version 25 or newer). The first `test:rules` run downloads the Firestore emulator (about 50 MB). Stop any running `npm run dev` before `npm run test:e2e`.
@@ -186,6 +228,7 @@ users/{uid}                      PRIVATE: only you can read or write it
   foods/{id}                     what you ate
   workouts/{id}                  what you did
   savedMeals/{id}                one-tap meals
+  integrations/strava            your Strava connection (only you can read it)
 
 inviteCodes/{CODE}               look up one exact code; can't be listed
 leagues/{leagueId}               members only; can't be listed

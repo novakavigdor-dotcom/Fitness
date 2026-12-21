@@ -252,10 +252,14 @@ function WorkoutRow({ w, onClick }: { w: WorkoutEntry; onClick: (w: WorkoutEntry
         <Icon size={18} />
       </span>
       <div className="main">
-        <div className="name">{WORKOUT_LABEL[w.type]}</div>
+        <div className="name">
+          {WORKOUT_LABEL[w.type]}
+          {w.source === 'strava' && <span className="tag-strava">Strava</span>}
+        </div>
         <div className="sub">
           {w.type === 'strength' || w.type === 'cardio' ? `${w.effort[0].toUpperCase()}${w.effort.slice(1)}` : 'Bonus'}
           {w.muscles?.length ? ` · ${w.muscles.join(', ')}` : ''}
+          {w.source === 'strava' && w.title ? ` · ${w.title}` : ''}
         </div>
       </div>
       <span className="right num">{w.minutes ? `${w.minutes} min` : '✓'}</span>

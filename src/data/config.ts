@@ -20,3 +20,7 @@ export const missingFirebaseKeys = (
 )
   .filter(([, v]) => !v)
   .map(([k]) => k);
+
+/** Strava's public app id. Without it the watch-sync card stays hidden. */
+export const stravaClientId = (import.meta.env.VITE_STRAVA_CLIENT_ID as string | undefined)?.trim() || '';
+export const stravaConfigured = /^\d+$/.test(stravaClientId);

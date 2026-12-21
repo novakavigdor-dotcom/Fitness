@@ -41,6 +41,7 @@ const vite = spawn('npx', ['vite', '--port', String(PORT), '--strictPort', '--ho
     VITE_FIREBASE_AUTH_DOMAIN: '127.0.0.1',
     VITE_FIREBASE_PROJECT_ID: PROJECT,
     VITE_FIREBASE_APP_ID: 'demo-app',
+    VITE_STRAVA_CLIENT_ID: '99999',
   },
   stdio: 'pipe',
   detached: true, // own process group, so we can stop npx and vite together
@@ -243,6 +244,102 @@ try {
     return JSON.stringify(await r.json());
   }, [leagueId]);
   ok(!/Chicken|2100|protein"/.test(shared), 'shared league data holds only points, no food names or calories');
+
+  // ---------------------------------------------------------- watch sync
+  console.log('Watch sync (Strava, with Strava itself stood in for)');
+  const at = (time) => `${torontoToday()}T${time}Z`;
+  const fnCalls = [];
+  await alice.route('https://www.strava.com/oauth/authorize**', (route) => {
+    const q = new globalThis.URL(route.request().url()).searchParams;
+    route.fulfill({
+      status: 302,
+      headers: { location: `${URL}/strava?state=${q.get('state')}&code=testcode&scope=read,activity:read_all` },
+    });
+  });
+  await alice.route('**/.netlify/functions/strava', async (route) => {
+    const body = JSON.parse(route.request().postData() || '{}');
+    fnCalls.push(body.action);
+    const reply = (o) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(o) });
+    if (body.action === 'exchange' || body.action === 'refresh') {
+      return reply({ accessToken: 'acc', refreshToken: 'ref', expiresAt: Math.floor(Date.now() / 1000) + 21600, athleteId: 7, athleteName: 'Alice' });
+    }
+    if (body.action === 'activities') {
+      return reply({
+        activities: [
+          { id: 9001, name: 'Lunch Run', sport_type: 'Run', start_date_local: at('12:00:00'), moving_time: 1800, elapsed_time: 1900, perceived_exertion: 9 },
+          { id: 9002, name: 'Evening Yoga', sport_type: 'Yoga', start_date_local: at('19:00:00'), moving_time: 1200, elapsed_time: 1200 },
+          { id: 9003, name: 'Oops', sport_type: 'Walk', start_date_local: at('08:00:00'), moving_time: 60, elapsed_time: 60 },
+          { id: 9004, name: 'Old Ride', sport_type: 'Ride', start_date_local: '2020-01-01T08:00:00Z', moving_time: 3600, elapsed_time: 3600 },
+        ],
+      });
+    }
+    return reply({ ok: true });
+  });
+
+  await alice.getByRole('link', { name: 'Profile' }).click();
+  await alice.getByRole('button', { name: 'Connect with Strava' }).click();
+  await alice.getByText(/Strava connected · 2 workouts added/).waitFor({ timeout: 20000 });
+  ok(true, 'Alice connected Strava and 2 workouts came in (too-short and old ones skipped)');
+
+  await alice.getByRole('link', { name: 'Today' }).click();
+  await alice.locator('.tag-strava').first().waitFor();
+  ok((await alice.locator('.tag-strava').count()) === 2, 'imported workouts show on Today with a Strava tag');
+  if (process.env.E2E_SHOTS) {
+    await alice.waitForTimeout(1200);
+    await alice.locator('.tag-strava').first().scrollIntoViewIfNeeded();
+    await alice.screenshot({ path: `${process.env.E2E_SHOTS}/strava-today.png` });
+    await alice.locator('.tag-strava').first().click();
+    await alice.waitForTimeout(500);
+    await alice.screenshot({ path: `${process.env.E2E_SHOTS}/strava-edit.png` });
+    await alice.keyboard.press('Escape');
+    await alice.goto(`${URL}/profile`);
+  }
+
+  await alice.getByRole('link', { name: 'Profile' }).click();
+  await alice.getByRole('button', { name: 'Sync now' }).click();
+  await alice.getByText('Up to date. No new workouts.').waitFor();
+  if (process.env.E2E_SHOTS) {
+    await alice.getByText('Watch sync').scrollIntoViewIfNeeded();
+    await alice.screenshot({ path: `${process.env.E2E_SHOTS}/strava-profile.png` });
+  }
+  ok(true, 'syncing again does not add the same workouts twice');
+
+  // Points: lose-weight cardio 30 of 30 min, hard = 22; yoga = stretch bonus 4; plus food 52
+  let aliceToday = null;
+  for (let i = 0; i < 40; i++) {
+    aliceToday = await alice.evaluate(
+      async ([lid, uid, week, day]) => {
+        const t = await window.__test.token();
+        const r = await fetch(
+          `http://127.0.0.1:8080/v1/projects/demo-lockedin/databases/(default)/documents/leagues/${lid}/scores/${uid}_${week}`,
+          { headers: { Authorization: `Bearer ${t}` } },
+        );
+        const d = (await r.json()).fields?.days?.mapValue?.fields?.[day]?.mapValue?.fields;
+        const n = (f) => Number(f?.integerValue ?? f?.doubleValue ?? 0);
+        return d ? { car: n(d.car), bon: n(d.bon), total: n(d.cal) + n(d.pro) + n(d.str) + n(d.car) + n(d.bon) } : null;
+      },
+      [leagueId, aliceUid, mondayOf(torontoToday()), torontoToday()],
+    );
+    if (aliceToday?.car > 0 && aliceToday?.bon > 0) break;
+    await alice.waitForTimeout(250);
+  }
+  ok(
+    aliceToday && Math.abs(aliceToday.car - 22) < 0.01 && aliceToday.bon === 4 && Math.abs(aliceToday.total - 78) < 0.01,
+    `Strava workouts score exactly like logged ones (cardio ${aliceToday?.car}, bonus ${aliceToday?.bon}, day ${aliceToday?.total})`,
+  );
+
+  const peekStrava = await bob.evaluate(async ([aliceId]) => {
+    const t = await window.__test.token();
+    const get = async (path) =>
+      (await fetch(`http://127.0.0.1:8080/v1/projects/demo-lockedin/databases/(default)/documents/${path}`, { headers: { Authorization: `Bearer ${t}` } })).status;
+    return { conn: await get(`users/${aliceId}/integrations/strava`), workouts: await get(`users/${aliceId}/workouts`) };
+  }, [aliceUid]);
+  ok(peekStrava.conn === 403 && peekStrava.workouts === 403, `Bob CANNOT read Alice's Strava connection or workouts (HTTP ${peekStrava.conn}, ${peekStrava.workouts})`);
+
+  await alice.getByRole('button', { name: 'Disconnect Strava' }).click();
+  await alice.getByRole('button', { name: 'Disconnect', exact: true }).click();
+  await alice.getByRole('button', { name: 'Connect with Strava' }).waitFor();
+  ok(fnCalls.includes('deauthorize'), 'disconnecting also tells Strava to remove access');
 } catch (e) {
   console.error(e);
   failures++;

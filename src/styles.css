@@ -1559,3 +1559,33 @@ textarea {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Strava (their brand orange is required on their connect button) */
+.btn-strava {
+  background: #fc4c02;
+  color: #fff;
+  border: 1px solid #fc4c02;
+}
+.btn-strava:disabled {
+  opacity: 0.6;
+}
+.strava-link {
+  color: #fc6a2a;
+  font-weight: 700;
+  font-size: 13px;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.tag-strava {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: #fc6a2a;
+  background: rgba(252, 76, 2, 0.12);
+  vertical-align: 2px;
+}

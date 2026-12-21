@@ -11,6 +11,7 @@ import { canChangeRestDays, DAY_SHORT, mondayOf, nextMonday, shortDate } from '.
 import { GoalPicker, LeagueSetup, TargetsForm, parseTargets, toDraft } from './forms';
 import { ShareCode } from './League';
 import { InstallCard } from '../components/InstallCard';
+import { ago, useStrava } from '../data/stravaCtx';
 
 export function Profile() {
   const { state, actions } = useApp();
@@ -80,6 +81,9 @@ export function Profile() {
 
         {/* --------------------------------------------------- rest days */}
         <RestDays />
+
+        {/* -------------------------------------------------- watch sync */}
+        <WatchSync />
 
         {/* ------------------------------------------------- saved meals */}
         <div className="card">
@@ -414,5 +418,110 @@ function DeleteSheet({ onClose }: { onClose: () => void }) {
         </button>
       </div>
     </Sheet>
+  );
+}
+
+const STRAVA_ERRORS: Record<string, string> = {
+  reconnect: 'Strava stopped accepting this connection. Reconnect to keep your workouts coming in.',
+  rate_limited: 'Strava is busy right now. Your workouts will come in on the next sync.',
+  network: "Couldn't reach Strava. Check your signal and try again.",
+  server: "Couldn't sync with Strava just now. Try again in a minute.",
+};
+
+function WatchSync() {
+  const { state } = useApp();
+  const strava = useStrava();
+  const banner = useBanner();
+  const [confirm, setConfirm] = useState(false);
+  const demo = state.mode === 'demo';
+  if (!strava.available && !demo) return null;
+
+  const connect = () => {
+    if (demo) banner({ text: 'Watch sync works in your real league, not the demo.' });
+    else strava.connect();
+  };
+
+  return (
+    <div className="card">
+      <div className="card-title">Watch sync</div>
+      {strava.connected ? (
+        <div className="stack">
+          <div>
+            <div style={{ fontWeight: 800 }}>Strava connected</div>
+            <div className="label">
+              {strava.athleteName ? `${strava.athleteName} · ` : ''}
+              {strava.syncing ? 'Syncing…' : strava.lastSync ? `Synced ${ago(strava.lastSync)}` : 'Not synced yet'}
+            </div>
+          </div>
+          {strava.error && (
+            <div className={strava.error === 'reconnect' ? 'error' : 'hint'} style={{ margin: 0 }}>
+              {STRAVA_ERRORS[strava.error]}
+            </div>
+          )}
+          {strava.error === 'reconnect' ? (
+            <button className="btn btn-strava btn-block" onClick={connect}>
+              Reconnect Strava
+            </button>
+          ) : (
+            <button
+              className="btn btn-ghost btn-block"
+              disabled={strava.syncing}
+              onClick={async () => {
+                try {
+                  const n = await strava.syncNow();
+                  banner({ text: n ? `${n} workout${n === 1 ? '' : 's'} added from Strava` : 'Up to date. No new workouts.' });
+                } catch {
+                  /* shown on the card */
+                }
+              }}
+            >
+              {strava.syncing ? 'Syncing…' : 'Sync now'}
+            </button>
+          )}
+          <p className="hint" style={{ margin: 0 }}>
+            New workouts show up on Today when you open the app. Like anything you log, they count for today, or yesterday until
+            noon. Tap one on Today to set how hard it was.
+          </p>
+          {confirm ? (
+            <div className="row" style={{ gap: 8 }}>
+              <button
+                className="btn btn-sm btn-danger"
+                onClick={async () => {
+                  setConfirm(false);
+                  await strava.disconnect();
+                  banner({ text: 'Strava disconnected. Workouts already added stay.' });
+                }}
+              >
+                Disconnect
+              </button>
+              <button className="btn btn-sm btn-ghost" onClick={() => setConfirm(false)}>
+                Keep
+              </button>
+            </div>
+          ) : (
+            <button className="chip" onClick={() => setConfirm(true)}>
+              Disconnect Strava
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className="stack">
+          <p style={{ margin: 0 }}>
+            Most watches can send workouts to Strava: Apple Watch, Garmin, Fitbit, Samsung, Coros and more. Connect Strava and your
+            workouts show up here on their own.
+          </p>
+          <button className="btn btn-strava btn-block" onClick={connect} disabled={strava.syncing}>
+            {strava.syncing ? 'Connecting…' : 'Connect with Strava'}
+          </button>
+          <p className="hint" style={{ margin: 0 }}>
+            Only the workout type, date and length are used. No maps, routes, locations or heart rate. Friends still only see your
+            points.
+          </p>
+        </div>
+      )}
+      <div className="label" style={{ marginTop: 12, textAlign: 'right', fontWeight: 700, letterSpacing: 0.4 }}>
+        Powered by Strava
+      </div>
+    </div>
   );
 }

@@ -444,6 +444,13 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
           foods: await all('foods'),
           workouts: await all('workouts'),
           savedMeals: await all('savedMeals'),
+          // The Strava connection, without its private access tokens.
+          watchSync: (await all('integrations')).map((c) => {
+            const { accessToken: _a, refreshToken: _r, ...rest } = c as Record<string, unknown>;
+            void _a;
+            void _r;
+            return rest;
+          }),
           leaguePoints: s.scores.filter((x) => x.uid === u),
           chatMessages: s.messages.filter((m) => m.uid === u),
         };
@@ -467,8 +474,21 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
           if (l.adminUid === u && !others.length) b.delete(doc(db, 'inviteCodes', l.inviteCode));
           await b.commit();
         }
-        // 2. Delete every private document.
-        for (const name of ['foods', 'workouts', 'savedMeals']) {
+        // 2. Disconnect Strava (best effort), then delete every private document.
+        try {
+          const strava = await getDoc(doc(db, 'users', u, 'integrations', 'strava'));
+          const token = strava.exists() ? (strava.data().accessToken as string) : '';
+          if (token) {
+            await fetch('/.netlify/functions/strava', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ action: 'deauthorize', accessToken: token }),
+            });
+          }
+        } catch {
+          /* The player can also remove the app in Strava's settings. */
+        }
+        for (const name of ['foods', 'workouts', 'savedMeals', 'integrations']) {
           const snap = await getDocs(collection(db, 'users', u, name));
           for (let i = 0; i < snap.docs.length; i += 400) {
             const b = writeBatch(db);

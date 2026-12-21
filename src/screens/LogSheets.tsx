@@ -230,6 +230,23 @@ export function WorkoutSheet({ date, edit, onClose }: { date: string; edit?: Wor
   return (
     <Sheet title={edit ? 'Edit workout' : 'Log workout'} onClose={onClose}>
       <div className="stack">
+        {edit?.source === 'strava' && (
+          <div className="row" style={{ justifyContent: 'space-between', gap: 8 }}>
+            <span className="label" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              From Strava{edit.title ? ` · ${edit.title}` : ''}
+            </span>
+            {edit.extId && (
+              <a
+                className="strava-link"
+                href={`https://www.strava.com/activities/${encodeURIComponent(edit.extId)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                View on Strava
+              </a>
+            )}
+          </div>
+        )}
         <div className="grid-3">
           {(Object.keys(WORKOUT_LABEL) as WorkoutType[]).map((t) => {
             const Icon = WORKOUT_ICON[t];

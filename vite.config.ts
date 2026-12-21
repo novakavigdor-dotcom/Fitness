@@ -57,7 +57,7 @@ export default defineConfig(({ mode }) => ({
   ],
   build: { chunkSizeWarningLimit: 900 },
   test: {
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'tests/**/*.function.test.ts'],
     environment: 'node',
   },
 }));

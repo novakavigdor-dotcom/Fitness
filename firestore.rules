@@ -101,7 +101,10 @@ service cloud.firestore {
 
       match /workouts/{id} {
         function validWorkout(w) {
-          return w.keys().hasOnly(['date', 'type', 'minutes', 'effort', 'muscles', 'createdAt'])
+          return w.keys().hasOnly(['date', 'type', 'minutes', 'effort', 'muscles', 'createdAt', 'source', 'extId', 'title'])
+            && w.get('source', 'manual') in ['manual', 'strava']
+            && w.get('extId', '') is string && w.get('extId', '').size() <= 30
+            && w.get('title', '') is string && w.get('title', '').size() <= 80
             && w.type in ['strength', 'cardio', 'walk', 'stretch', 'sauna', 'cold']
             && w.minutes is number && w.minutes >= 0 && w.minutes <= 1440
             && w.effort in ['easy', 'medium', 'hard']
@@ -116,6 +119,15 @@ service cloud.firestore {
 
       match /savedMeals/{id} {
         allow read, write: if owner();
+      }
+
+      // Watch sync. Only the owner can ever read their Strava connection.
+      match /integrations/{name} {
+        allow read, delete: if owner();
+        allow create, update: if owner() && name == 'strava'
+          && request.resource.data.keys().hasOnly(['athleteId', 'athleteName', 'accessToken', 'refreshToken', 'expiresAt', 'seen', 'lastSync', 'connectedAt', 'lastError'])
+          && request.resource.data.get('seen', []) is list
+          && request.resource.data.get('seen', []).size() <= 200;
       }
     }
 

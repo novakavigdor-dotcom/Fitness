@@ -43,6 +43,12 @@ export interface WorkoutEntry {
   effort: Effort;
   muscles?: string[];
   createdAt: number;
+  /** Where it came from (missing = typed in by hand). */
+  source?: 'manual' | 'strava';
+  /** Strava activity id, for "View on Strava". */
+  extId?: string;
+  /** Activity name from Strava. */
+  title?: string;
 }
 
 export interface SavedMeal {

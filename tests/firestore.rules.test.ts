@@ -140,6 +140,53 @@ describe('private data', () => {
   });
 });
 
+describe('watch sync (Strava)', () => {
+  const conn = { athleteId: 7, athleteName: 'Al', accessToken: 'a', refreshToken: 'r', expiresAt: 1, seen: ['1'], connectedAt: 1, lastSync: 1 };
+
+  it('a user can save and read their own Strava connection', async () => {
+    const alice = db('alice');
+    await assertSucceeds(setDoc(doc(alice, 'users', 'alice', 'integrations', 'strava'), conn));
+    await assertSucceeds(getDoc(doc(alice, 'users', 'alice', 'integrations', 'strava')));
+    await assertSucceeds(deleteDoc(doc(alice, 'users', 'alice', 'integrations', 'strava')));
+  });
+
+  it("another user CANNOT read or change someone else's Strava connection", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore() as unknown as Firestore, 'users', 'alice', 'integrations', 'strava'), conn);
+    });
+    const bob = db('bob');
+    await assertFails(getDoc(doc(bob, 'users', 'alice', 'integrations', 'strava')));
+    await assertFails(getDocs(collection(bob, 'users', 'alice', 'integrations')));
+    await assertFails(setDoc(doc(bob, 'users', 'alice', 'integrations', 'strava'), conn));
+    await assertFails(deleteDoc(doc(bob, 'users', 'alice', 'integrations', 'strava')));
+    await assertFails(getDoc(doc(anon(), 'users', 'alice', 'integrations', 'strava')));
+  });
+
+  it('only the known connection with known fields can be saved', async () => {
+    const alice = db('alice');
+    await assertFails(setDoc(doc(alice, 'users', 'alice', 'integrations', 'other'), conn));
+    await assertFails(setDoc(doc(alice, 'users', 'alice', 'integrations', 'strava'), { ...conn, gps: [43.6, -79.3] }));
+    await assertFails(
+      setDoc(doc(alice, 'users', 'alice', 'integrations', 'strava'), { ...conn, seen: Array.from({ length: 201 }, (_, i) => String(i)) }),
+    );
+  });
+
+  it('an imported workout can be saved on an open day, never on a locked day', async () => {
+    const alice = db('alice');
+    const w = (date: string) => ({ date, type: 'cardio', minutes: 30, effort: 'medium', createdAt: 1, source: 'strava', extId: '123', title: 'Morning Run' });
+    await assertSucceeds(setDoc(doc(alice, 'users', 'alice', 'workouts', 'strava_123'), w(TODAY)));
+    await assertFails(setDoc(doc(alice, 'users', 'alice', 'workouts', 'strava_old'), w(addDays(TODAY, -3))));
+  });
+
+  it('imported workouts cannot carry extra or bad data', async () => {
+    const alice = db('alice');
+    const base = { date: TODAY, type: 'cardio', minutes: 30, effort: 'medium', createdAt: 1 };
+    await assertFails(setDoc(doc(alice, 'users', 'alice', 'workouts', 's1'), { ...base, source: 'garmin' }));
+    await assertFails(setDoc(doc(alice, 'users', 'alice', 'workouts', 's2'), { ...base, source: 'strava', title: 'x'.repeat(81) }));
+    await assertFails(setDoc(doc(alice, 'users', 'alice', 'workouts', 's3'), { ...base, source: 'strava', heartRate: 150 }));
+  });
+});
+
 describe('invite codes and leagues', () => {
   it('a code can be looked up but codes and leagues cannot be listed', async () => {
     const carol = db('carol');

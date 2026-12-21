@@ -4,7 +4,8 @@ import { BannerProvider } from './components/Banner';
 import { IconLeague, IconMatchup, IconProfile, IconToday, Logo } from './components/icons';
 import { useApp } from './data/AppContext';
 import { DemoProvider } from './data/DemoProvider';
-import { firebaseConfigured } from './data/config';
+import { firebaseConfigured, stravaConfigured } from './data/config';
+import { captureStravaCallback } from './data/stravaCtx';
 import { LeagueStep, Onboarding } from './screens/Onboarding';
 import { SignIn } from './screens/SignIn';
 import { Today } from './screens/Today';
@@ -15,6 +16,7 @@ const Matchup = lazy(() => import('./screens/Matchup').then((m) => ({ default: m
 const League = lazy(() => import('./screens/League').then((m) => ({ default: m.League })));
 const Profile = lazy(() => import('./screens/Profile').then((m) => ({ default: m.Profile })));
 const Chat = lazy(() => import('./screens/Chat').then((m) => ({ default: m.Chat })));
+const StravaProvider = lazy(() => import('./data/StravaProvider').then((m) => ({ default: m.StravaProvider })));
 
 export function Splash() {
   return (
@@ -28,6 +30,7 @@ const DEMO_KEY = 'lockedin-demo';
 
 export default function App() {
   const [demo, setDemo] = useState(() => {
+    captureStravaCallback();
     if (new URLSearchParams(window.location.search).has('demo')) sessionStorage.setItem(DEMO_KEY, '1');
     return sessionStorage.getItem(DEMO_KEY) === '1';
   });
@@ -81,7 +84,7 @@ function Shell({ onDemo }: { onDemo: () => void }) {
     );
   }
 
-  return (
+  const screens = (
     <Routes>
       <Route path="/chat" element={<Chat />} />
       <Route
@@ -101,6 +104,7 @@ function Shell({ onDemo }: { onDemo: () => void }) {
       />
     </Routes>
   );
+  return state.mode === 'firebase' && stravaConfigured ? <StravaProvider>{screens}</StravaProvider> : screens;
 }
 
 function BottomNav() {
