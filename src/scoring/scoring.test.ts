@@ -319,6 +319,14 @@ describe('win probability', () => {
     expect(winProbability({ week: a, expected: 50, seasonLoggedDays: 7 }, { week: b, expected: 100, seasonLoggedDays: 7 })).toBe(1);
   });
 
+  it('is not overconfident early in the week', () => {
+    const a = week([20], WEEK[0]);
+    const b = week([50], WEEK[0]);
+    const p = winProbability({ week: a, expected: 80, seasonLoggedDays: 9 }, { week: b, expected: 61, seasonLoggedDays: 9 })!;
+    expect(p).toBeGreaterThan(0.6);
+    expect(p).toBeLessThan(0.92);
+  });
+
   it('A and B chances add up to 1', () => {
     const a = week([90, 70], WEEK[1]);
     const b = week([80, 85], WEEK[1]);

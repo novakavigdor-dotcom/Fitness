@@ -27,9 +27,10 @@ export function Splash() {
 const DEMO_KEY = 'lockedin-demo';
 
 export default function App() {
-  const [demo, setDemo] = useState(
-    () => new URLSearchParams(window.location.search).has('demo') || sessionStorage.getItem(DEMO_KEY) === '1',
-  );
+  const [demo, setDemo] = useState(() => {
+    if (new URLSearchParams(window.location.search).has('demo')) sessionStorage.setItem(DEMO_KEY, '1');
+    return sessionStorage.getItem(DEMO_KEY) === '1';
+  });
   const enterDemo = useCallback(() => {
     sessionStorage.setItem(DEMO_KEY, '1');
     setDemo(true);

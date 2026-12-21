@@ -321,7 +321,9 @@ export interface WinInput {
 }
 
 /** Typical day-to-day spread of a daily score, in points. */
-export const DAILY_SPREAD = 18;
+export const DAILY_SPREAD = 25;
+/** How unsure we are that a player's season average is their true level, in points. */
+export const AVERAGE_SPREAD = 10;
 export const MIN_LOGGED_DAYS_FOR_ODDS = 3;
 
 function normalCdf(z: number): number {
@@ -352,7 +354,10 @@ export function winProbability(a: WinInput, b: WinInput): number | null {
   const pa = project(a);
   const pb = project(b);
   const diff = pa.mean - pb.mean;
-  const variance = ((pa.remaining + pb.remaining) * DAILY_SPREAD * DAILY_SPREAD) / 49;
+  // Each unfinished day adds day-to-day noise; the expected level itself is
+  // also uncertain, which matters more the more of the week is left.
+  const v = (r: number) => (r * DAILY_SPREAD ** 2) / 49 + (r / 7) ** 2 * AVERAGE_SPREAD ** 2;
+  const variance = v(pa.remaining) + v(pb.remaining);
   if (variance <= 0) return outcome(pa.mean, pb.mean) === 'W' ? 1 : outcome(pa.mean, pb.mean) === 'L' ? 0 : 0.5;
   const p = normalCdf(diff / Math.sqrt(variance));
   return clamp(p, 0.01, 0.99);
