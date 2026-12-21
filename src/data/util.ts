@@ -32,9 +32,10 @@ export function initials(name: string): string {
 
 /** Stable colour for an avatar without a photo. */
 export function avatarHue(seed: string): number {
-  let h = 0;
-  for (const c of seed) h = (h * 31 + c.charCodeAt(0)) % 360;
-  return h;
+  let h = 2166136261;
+  for (const c of seed) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  h = Math.imul(h ^ (h >>> 15), 2246822507);
+  return ((h ^ (h >>> 13)) >>> 0) % 360;
 }
 
 export function downloadJson(data: unknown, filename: string) {

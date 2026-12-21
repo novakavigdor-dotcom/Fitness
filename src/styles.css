@@ -286,6 +286,24 @@ textarea {
   display: none;
 }
 
+.week7 {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 5px;
+}
+
+.week7 .chip {
+  padding: 0;
+  justify-content: center;
+  font-size: 13px;
+  min-height: 44px;
+  border-radius: 12px;
+}
+
+.chip:disabled {
+  opacity: 0.35;
+}
+
 .chips.wrap {
   flex-wrap: wrap;
   overflow: visible;

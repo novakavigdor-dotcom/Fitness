@@ -92,7 +92,7 @@ function Shell({ onDemo }: { onDemo: () => void }) {
               <Route path="/" element={<Today />} />
               <Route path="/matchup" element={<Matchup />} />
               <Route path="/league" element={<League />} />
-              <Route path="/profile" element={<Profile onJoinLeague={() => setSkipLeague(false)} />} />
+              <Route path="/profile" element={<Profile />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
             <BottomNav />
