@@ -19,7 +19,9 @@
   --radius: 20px;
   --radius-sm: 14px;
   --nav-h: 64px;
-  --safe-b: env(safe-area-inset-bottom, 0px);
+  /* Room for Netlify's "Powered by Netlify" badge, which floats at the bottom right. */
+  --badge-b: 52px;
+  --safe-b: calc(env(safe-area-inset-bottom, 0px) + var(--badge-b));
   --safe-t: env(safe-area-inset-top, 0px);
   color-scheme: dark;
 }
@@ -604,9 +606,7 @@ textarea {
   bottom: 0;
   z-index: 30;
   padding-bottom: var(--safe-b);
-  background: rgba(7, 8, 10, 0.86);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  background: #07080a;
   border-top: 1px solid var(--border);
 }
 
