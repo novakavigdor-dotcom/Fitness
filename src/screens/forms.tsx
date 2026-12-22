@@ -5,9 +5,9 @@ import { NumberField } from '../components/ui';
 import { parseNum } from '../data/util';
 
 export const GOAL_INFO: Record<Goal, { blurb: string; Icon: typeof IconStrength }> = {
-  build: { blurb: 'Lift heavy, eat enough, lots of protein. No cardio category.', Icon: IconStrength },
-  lose: { blurb: 'Calories count most, plus cardio and strength.', Icon: IconCardio },
-  balanced: { blurb: 'A bit of everything: food, protein, lifting and cardio.', Icon: IconProtein },
+  build: { blurb: 'Bulk up: eat in a surplus, lift heavy, lots of protein. No cardio category.', Icon: IconStrength },
+  lose: { blurb: 'Cut: eat in a deficit. Calories count most, plus cardio and strength.', Icon: IconCardio },
+  balanced: { blurb: 'Stay where you are: a bit of everything, food, protein, lifting and cardio.', Icon: IconProtein },
 };
 
 export function GoalPicker({ value, onChange }: { value: Goal | null; onChange: (g: Goal) => void }) {

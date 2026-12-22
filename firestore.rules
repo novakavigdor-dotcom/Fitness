@@ -139,7 +139,7 @@ service cloud.firestore {
         allow create, update: if owner()
           && isDateStr(date)
           && request.resource.data.date == date
-          && request.resource.data.source in ['apple', 'fitbit']
+          && request.resource.data.source in ['apple', 'fitbit', 'screenshot']
           && request.resource.data.keys().hasOnly(['date', 'source', 'steps', 'activeCal', 'restingCal', 'totalCal',
                'exerciseMin', 'distanceKm', 'floors', 'standHours', 'restingHr', 'hrv', 'spo2', 'respRate', 'vo2max',
                'sleepMin', 'deepMin', 'remMin', 'lightMin', 'awakeMin', 'updatedAt'])

@@ -206,6 +206,8 @@ describe('fitness (watch stats)', () => {
     const alice = db('alice');
     await assertSucceeds(setDoc(doc(alice, 'users', 'alice', 'daily', TODAY), daily));
     await assertSucceeds(getDoc(doc(alice, 'users', 'alice', 'daily', TODAY)));
+    await assertSucceeds(setDoc(doc(alice, 'users', 'alice', 'daily', TODAY), { ...daily, source: 'screenshot' }));
+    await assertFails(setDoc(doc(alice, 'users', 'alice', 'daily', TODAY), { ...daily, source: 'garmin-hack' }));
     const bob = db('bob');
     await assertFails(getDoc(doc(bob, 'users', 'alice', 'daily', TODAY)));
     await assertFails(getDocs(collection(bob, 'users', 'alice', 'daily')));

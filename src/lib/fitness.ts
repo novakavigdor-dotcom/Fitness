@@ -10,7 +10,8 @@ import { addDays } from './time';
 /** PRIVATE: users/{uid}/daily/{date}. All-day stats from Apple Health or Fitbit. */
 export interface DailyStats {
   date: string;
-  source: 'apple' | 'fitbit';
+  /** screenshot = read by the player's own AI app from a watch-app screenshot (Samsung, Garmin…). */
+  source: 'apple' | 'fitbit' | 'screenshot';
   steps?: number;
   /** Calories burned by moving (kcal). */
   activeCal?: number;
@@ -116,8 +117,8 @@ export function parseDurationMin(raw: string, plainUnit: 'hours' | 'minutes'): n
   const t = raw.trim().toLowerCase();
   const hm = t.match(/^(\d{1,2}):(\d{2})$/);
   if (hm) return Number(hm[1]) * 60 + Number(hm[2]);
-  const h = t.match(/(\d+(?:[.,]\d+)?)\s*(?:h|hr|hrs|hour|hours)\b/);
-  const m = t.match(/(\d+(?:[.,]\d+)?)\s*(?:m|min|mins|minute|minutes)\b/);
+  const h = t.match(/(\d+(?:[.,]\d+)?)\s*(?:hours|hour|hrs|hr|h)(?![a-z])/);
+  const m = t.match(/(\d+(?:[.,]\d+)?)\s*(?:minutes|minute|mins|min|m)(?![a-z])/);
   if (h || m) return (h ? parseLooseNumber(h[1]) * 60 : 0) + (m ? parseLooseNumber(m[1]) : 0);
   const n = parseLooseNumber(t);
   if (!Number.isFinite(n)) return NaN;
@@ -144,6 +145,10 @@ const LINK_KEYS: Record<string, { key: StatKey; parse: (raw: string) => number }
   resp: { key: 'respRate', parse: parseLooseNumber },
   vo2: { key: 'vo2max', parse: parseLooseNumber },
   sleep: { key: 'sleepMin', parse: (r) => parseDurationMin(r, 'hours') },
+  deep: { key: 'deepMin', parse: (r) => parseDurationMin(r, 'minutes') },
+  rem: { key: 'remMin', parse: (r) => parseDurationMin(r, 'minutes') },
+  light: { key: 'lightMin', parse: (r) => parseDurationMin(r, 'minutes') },
+  awake: { key: 'awakeMin', parse: (r) => parseDurationMin(r, 'minutes') },
 };
 
 export const LINK_PARAMS = Object.keys(LINK_KEYS);

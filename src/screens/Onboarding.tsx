@@ -60,7 +60,7 @@ export function Onboarding() {
       )}
       {step === 1 && (
         <div className="stack">
-          <h1 className="page-title">Pick your goal</h1>
+          <h1 className="page-title">Gain, lose or maintain?</h1>
           <p className="hint">Your goal decides how your 100 base points are split. You can change it later; changes start the next Monday.</p>
           <GoalPicker value={goal} onChange={setGoal} />
         </div>

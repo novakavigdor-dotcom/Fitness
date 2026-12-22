@@ -28,7 +28,7 @@ import { referenceMaxHr } from '../lib/strava';
 import { addDays, DAY_SHORT, mondayOf, prettyDate, weekDates, weekdayIndex } from '../lib/time';
 import { CATEGORY_MAXES, fmtPts } from '../scoring/scoring';
 import { WORKOUT_LABEL } from './LogSheets';
-import { AppleHealthCard, FitbitCard, StravaCard } from './Sources';
+import { AppleHealthCard, FitbitCard, ScreenshotCard, StravaCard } from './Sources';
 
 /** Ring goals. Simple defaults; the point is the trend, not the number. */
 const GOALS = { cal: 2500, min: 30, steps: 10000 };
@@ -74,7 +74,7 @@ export function Fitness() {
           <h1 className="page-title">Fitness</h1>
           <div className="page-sub">
             {prettyDate(date)}
-            {daily ? ` · ${daily.source === 'apple' ? 'Apple Health' : 'Fitbit'}` : ''}
+            {daily ? ` · ${daily.source === 'apple' ? 'Apple Health' : daily.source === 'fitbit' ? 'Fitbit' : 'Screenshot'}` : ''}
             {state.mode === 'demo' ? ' · Demo' : ''}
           </div>
         </div>
@@ -188,6 +188,7 @@ export function Fitness() {
         <StravaCard />
         <FitbitCard />
         <AppleHealthCard />
+        <ScreenshotCard />
       </div>
 
       {hrSheet && <MaxHrSheet onClose={() => setHrSheet(false)} />}

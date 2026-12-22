@@ -1,11 +1,13 @@
-/** Watch and health connections: Strava, Fitbit and Apple Health (iPhone Shortcut). */
-import { useState } from 'react';
+/** Watch and health connections: Strava, Fitbit, Apple Health (iPhone Shortcut) and screenshots for any other watch. */
+import { useMemo, useState } from 'react';
 import { useBanner } from '../components/Banner';
 import { Sheet } from '../components/ui';
 import { useApp } from '../data/AppContext';
 import { useFitbit, type ConnectionView } from '../data/fitbitCtx';
 import { ago, useStrava } from '../data/stravaCtx';
-import { prettyDate } from '../lib/time';
+import { addDays, prettyDate, torontoDate } from '../lib/time';
+import { AI_STATS_PROMPT, parseAiStats } from '../lib/aiStats';
+import { fmtInt, type StatKey } from '../lib/fitness';
 
 const ERRORS: Record<string, (name: string) => string> = {
   reconnect: (n) => `${n} stopped accepting this connection. Reconnect to keep your numbers coming in.`,
@@ -257,6 +259,160 @@ function AppleGuide({ onClose }: { onClose: () => void }) {
           The numbers travel after the <code>#</code> in the link, so they never reach any server's logs. Locked In saves them to your
           private page. Friends see only your daily calories burned, active minutes, distance, steps and workout count.
         </p>
+      </div>
+    </Sheet>
+  );
+}
+
+// ------------------------------------------------------------ any other watch
+
+const STAT_NAMES: [StatKey, string, (n: number) => string][] = [
+  ['steps', 'Steps', fmtInt],
+  ['activeCal', 'Active calories', (n) => `${fmtInt(n)} cal`],
+  ['restingCal', 'Resting calories', (n) => `${fmtInt(n)} cal`],
+  ['totalCal', 'Total burned', (n) => `${fmtInt(n)} cal`],
+  ['exerciseMin', 'Active minutes', (n) => `${n} min`],
+  ['distanceKm', 'Distance', (n) => `${n.toFixed(1)} km`],
+  ['floors', 'Floors', fmtInt],
+  ['restingHr', 'Resting heart rate', (n) => `${n} bpm`],
+  ['hrv', 'HRV', (n) => `${n} ms`],
+  ['spo2', 'Blood oxygen', (n) => `${n}%`],
+  ['respRate', 'Breathing', (n) => `${n}/min`],
+  ['vo2max', 'VO2 max', String],
+  ['sleepMin', 'Sleep', (n) => `${Math.floor(n / 60)} h ${n % 60} min`],
+  ['deepMin', 'Deep sleep', (n) => `${n} min`],
+  ['remMin', 'REM sleep', (n) => `${n} min`],
+  ['lightMin', 'Light sleep', (n) => `${n} min`],
+  ['awakeMin', 'Awake', (n) => `${n} min`],
+];
+
+/** Samsung, Garmin, Whoop…: screenshot the watch app, let your own AI read it. */
+export function ScreenshotCard() {
+  const { state } = useApp();
+  const [open, setOpen] = useState(false);
+  const last = [...state.daily].filter((d) => d.source === 'screenshot').sort((a, b) => (a.date < b.date ? 1 : -1))[0];
+  return (
+    <div className="card">
+      <div className="card-title">Samsung, Garmin or another watch</div>
+      <div className="stack">
+        {last ? (
+          <div>
+            <div style={{ fontWeight: 800 }}>Last screenshot added</div>
+            <div className="label">
+              {prettyDate(last.date)}
+              {last.updatedAt ? ` · ${ago(last.updatedAt)}` : ''}
+            </div>
+          </div>
+        ) : (
+          <p style={{ margin: 0 }}>
+            No direct connection? Screenshot your watch app (steps, calories, sleep, heart), let Claude or ChatGPT read it, and paste
+            the reply here. Takes 30 seconds.
+          </p>
+        )}
+        <button className="btn btn-ghost btn-block" onClick={() => setOpen(true)}>
+          📷 Add stats from a screenshot
+        </button>
+        <p className="hint" style={{ margin: 0 }}>
+          For workout points, connect your watch app to Strava (Samsung Health: Settings → Connected services → Strava), then connect
+          Strava above. Or log workouts by hand.
+        </p>
+      </div>
+      {open && <ScreenshotSheet onClose={() => setOpen(false)} />}
+    </div>
+  );
+}
+
+function ScreenshotSheet({ onClose }: { onClose: () => void }) {
+  const { actions } = useApp();
+  const banner = useBanner();
+  const today = torontoDate();
+  const [date, setDate] = useState(today);
+  const [copied, setCopied] = useState(false);
+  const [reply, setReply] = useState('');
+  const [saving, setSaving] = useState(false);
+  const parsed = useMemo(() => parseAiStats(reply, date), [reply, date]);
+  const rows = parsed ? STAT_NAMES.filter(([k]) => parsed.stats[k] !== undefined) : [];
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(AI_STATS_PROMPT);
+      setCopied(true);
+    } catch {
+      (document.getElementById('ai-stats-prompt') as HTMLTextAreaElement | null)?.select();
+    }
+  };
+
+  const save = () => {
+    if (!parsed) return;
+    setSaving(true);
+    actions
+      .saveDaily(date, 'screenshot', parsed.stats)
+      .then(() => {
+        banner({ text: `Stats saved for ${date === today ? 'today' : prettyDate(date)}` });
+        onClose();
+      })
+      .catch(() => {
+        setSaving(false);
+        banner({ text: "Couldn't save those stats. Try again." });
+      });
+  };
+
+  return (
+    <Sheet title="Stats from a screenshot" onClose={onClose}>
+      <div className="stack">
+        <div className="chips">
+          {[today, addDays(today, -1)].map((d) => (
+            <button key={d} className={`chip ${date === d ? 'on' : ''}`} onClick={() => setDate(d)}>
+              {d === today ? 'Today' : 'Yesterday'}
+            </button>
+          ))}
+        </div>
+        <ol className="ai-steps">
+          <li>
+            <b>Screenshot your watch app</b> (Samsung Health, Garmin Connect…). Scroll and take 2–3 if steps, sleep and heart are on
+            different screens.
+          </li>
+          <li>
+            <b>Copy the prompt.</b>
+            <button className="btn btn-primary btn-block" style={{ marginTop: 8 }} onClick={() => void copy()}>
+              {copied ? '✓ Copied' : 'Copy AI prompt'}
+            </button>
+          </li>
+          <li>
+            <b>Open Claude or ChatGPT</b>, add the screenshots, paste the prompt and send.
+          </li>
+          <li>
+            <b>Copy its whole reply</b> and paste it here:
+          </li>
+        </ol>
+        <textarea
+          className="input ai-reply"
+          rows={3}
+          value={reply}
+          placeholder="LOCKEDIN steps=8432&acal=512&sleep=7h20m…"
+          onChange={(e) => setReply(e.target.value)}
+        />
+        {reply.trim() && !parsed && (
+          <div className="error">Couldn't read that. Paste the AI's whole reply (the line starting with LOCKEDIN).</div>
+        )}
+        {rows.length > 0 && (
+          <div className="ai-preview">
+            {rows.map(([k, label, fmt]) => (
+              <div key={k} className="ai-row">
+                <span className="ai-name">{label}</span>
+                <span className="num muted">{fmt(parsed!.stats[k]!)}</span>
+              </div>
+            ))}
+          </div>
+        )}
+        <button className="btn btn-primary btn-block" disabled={!parsed || saving} onClick={save}>
+          {saving ? 'Saving…' : `Save ${date === today ? "today's" : "yesterday's"} stats`}
+        </button>
+        <p className="hint" style={{ margin: 0 }}>
+          These are for your Fitness tab and the league board, not points. Check the numbers: AI can misread a screenshot. Your
+          screenshots only go to your own AI app, never to Locked In. Heart and sleep stay private.
+        </p>
+        <textarea id="ai-stats-prompt" className="sr-only" readOnly value={AI_STATS_PROMPT} tabIndex={-1} aria-hidden="true" />
       </div>
     </Sheet>
   );

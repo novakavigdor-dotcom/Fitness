@@ -48,9 +48,9 @@ export interface WorkoutLike {
 }
 
 export const GOAL_LABEL: Record<Goal, string> = {
-  build: 'Build muscle',
+  build: 'Gain weight',
   lose: 'Lose weight',
-  balanced: 'Balanced',
+  balanced: 'Maintain',
 };
 
 export const CATEGORY_MAXES: Record<Goal, Record<Category, number>> = {

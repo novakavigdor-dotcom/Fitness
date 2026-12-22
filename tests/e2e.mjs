@@ -87,7 +87,7 @@ async function signUp(page, sub, name, goal) {
   await inputs.nth(1).fill('2400');
   await inputs.nth(2).fill('150');
   await inputs.nth(3).fill('45');
-  if (goal !== 'Build muscle') await inputs.nth(4).fill('30');
+  if (goal !== 'Gain weight') await inputs.nth(4).fill('30');
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByText('Join your league').waitFor();
 }
@@ -98,7 +98,7 @@ try {
   const bob = await phone();
 
   await signUp(alice, 'alice', 'Alice', 'Lose weight');
-  await signUp(bob, 'bob', 'Bob', 'Build muscle');
+  await signUp(bob, 'bob', 'Bob', 'Gain weight');
   ok(true, 'both players signed in and set goals and targets');
 
   // Alice creates the league
@@ -222,7 +222,7 @@ try {
   for (let k = 0; k < 2; k++) {
     if ((await sidesA.nth(k).locator('.vs-name').textContent()) === 'Bob') bobOnAlice = Number(await sidesA.nth(k).locator('.vs-score').textContent());
   }
-  // Build muscle: 45 of 45 min, hard = full 48 strength points
+  // Gain weight: 45 of 45 min, hard = full 48 strength points
   const dayIdx = (new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Toronto' })).getDay() + 6) % 7;
   ok(Math.abs(bobOnAlice - 48 / (dayIdx + 1)) < 0.06, `Bob's score on Alice's phone is exactly right (${bobOnAlice})`);
 
