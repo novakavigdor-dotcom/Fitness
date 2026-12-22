@@ -59,8 +59,6 @@ export function Profile() {
             <div className="grid-2" style={{ marginTop: 12 }}>
               <Stat label="Calories" value={`${t.calMin.toLocaleString()}–${t.calMax.toLocaleString()}`} />
               <Stat label="Protein" value={`${t.protein} g`} />
-              <Stat label="Strength / day" value={`${t.strengthMin} min`} />
-              <Stat label="Cardio / day" value={current!.goal === 'build' ? '—' : `${t.cardioMin} min`} />
             </div>
           )}
           {pending && (

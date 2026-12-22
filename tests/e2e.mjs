@@ -86,8 +86,6 @@ async function signUp(page, sub, name, goal) {
   await inputs.nth(0).fill('2000');
   await inputs.nth(1).fill('2400');
   await inputs.nth(2).fill('150');
-  await inputs.nth(3).fill('45');
-  if (goal !== 'Gain weight') await inputs.nth(4).fill('30');
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByText('Join your league').waitFor();
 }
@@ -190,9 +188,9 @@ try {
   }
   ok(after > before, `Bob sees Alice's score update live, no reload (${before} → rising)`);
   await bob.waitForTimeout(1500); // let the count-up animation finish
-  // Lose weight: calories in range 31 + protein at target 21 = 52 for today (Monday-only average if today is Monday)
+  // Lose weight: calories in range 48 + protein at target 26 = 74 for today (Monday-only average if today is Monday)
   const todayIdx = (new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Toronto' })).getDay() + 6) % 7;
-  const expectedAlice = 52 / (todayIdx + 1);
+  const expectedAlice = 74 / (todayIdx + 1);
   const settledAlice = await scoreFor('Alice');
   ok(Math.abs(settledAlice - expectedAlice) < 0.06, `Alice's live week score is exactly right (${settledAlice}, expected ${expectedAlice.toFixed(1)})`);
 
@@ -222,9 +220,9 @@ try {
   for (let k = 0; k < 2; k++) {
     if ((await sidesA.nth(k).locator('.vs-name').textContent()) === 'Bob') bobOnAlice = Number(await sidesA.nth(k).locator('.vs-score').textContent());
   }
-  // Gain weight: 45 of 45 min, hard = full 48 strength points
+  // 45 min hard strength = 8 + 14 = 22 points
   const dayIdx = (new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Toronto' })).getDay() + 6) % 7;
-  ok(Math.abs(bobOnAlice - 48 / (dayIdx + 1)) < 0.06, `Bob's score on Alice's phone is exactly right (${bobOnAlice})`);
+  ok(Math.abs(bobOnAlice - 22 / (dayIdx + 1)) < 0.06, `Bob's score on Alice's phone is exactly right (${bobOnAlice})`);
 
   // Privacy: Bob tries to read Alice's food and targets with his own login
   const peek = await bob.evaluate(
@@ -336,7 +334,7 @@ try {
     await alice.waitForTimeout(250);
   }
   ok(
-    aliceToday && Math.abs(aliceToday.car - 22) < 0.01 && aliceToday.bon === 4 && Math.abs(aliceToday.total - 78) < 0.01,
+    aliceToday && Math.abs(aliceToday.car - 24) < 0.01 && aliceToday.bon === 4 && Math.abs(aliceToday.total - 102) < 0.01,
     `Strava workouts score exactly like logged ones (cardio ${aliceToday?.car}, bonus ${aliceToday?.bon}, day ${aliceToday?.total})`,
   );
 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BONUS_MAX, BONUS_POINTS, CATEGORY_MAXES, DAY_MAX, fmtPts, isPerfectDay, type BonusType } from '../scoring/scoring';
+import { BONUS_MAX, BONUS_POINTS, CARDIO_LEVELS, CATEGORY_MAXES, COMING_SOON, DAY_MAX, STRENGTH_LEVELS, fmtPts, isPerfectDay, type BonusType, type Level } from '../scoring/scoring';
 import { AnimatedNumber, Avatar, Bar, Ring } from '../components/ui';
 import {
   IconBonus,
@@ -49,6 +49,16 @@ export function Today() {
   const strengthMin = workouts.filter((w) => w.type === 'strength').reduce((s, w) => s + w.minutes, 0);
   const cardioMin = workouts.filter((w) => w.type === 'cardio').reduce((s, w) => s + w.minutes, 0);
   const bonusDone = new Set(workouts.map((w) => w.type).filter((t): t is BonusType => t in BONUS_POINTS));
+
+  /** "40 min · 45 min = 22 pts" : the next level to reach (at Hard). */
+  const nextLevel = (mins: number, levels: Level[]) => {
+    let sum = 0;
+    for (const l of levels) {
+      sum += l.pts;
+      if (mins < l.at) return `${n(mins)} min · ${l.at} min = ${sum} pts`;
+    }
+    return `${n(mins)} min · all levels hit`;
+  };
 
   const calLine =
     cal < targets.calMin
@@ -159,7 +169,7 @@ export function Today() {
             <div>
               <div className="metric-name">Strength</div>
               <div className="metric-detail num">
-                {isRest ? 'Rest day · weekly average' : `${n(strengthMin)} of ${n(targets.strengthMin)} min`}
+                {isRest ? 'Rest day · weekly average' : nextLevel(strengthMin, STRENGTH_LEVELS)}
               </div>
               <Bar value={effective.str} max={maxes.str} />
             </div>
@@ -176,7 +186,7 @@ export function Today() {
                   ? 'Not part of your goal'
                   : isRest
                     ? 'Rest day · weekly average'
-                    : `${n(cardioMin)} of ${n(targets.cardioMin)} min`}
+                    : nextLevel(cardioMin, CARDIO_LEVELS)}
               </div>
               <Bar value={effective.car} max={maxes.car || 1} />
             </div>
@@ -206,6 +216,22 @@ export function Today() {
           <button className="btn btn-outline btn-block" style={{ marginTop: 12 }} onClick={() => setSheet({ kind: 'workout' })}>
             <IconPlus size={18} /> Log workout
           </button>
+        </div>
+
+        <div className="card">
+          <div className="card-title">
+            Coming soon <span className="muted" style={{ letterSpacing: 0, textTransform: 'none' }}>From your watch</span>
+          </div>
+          {COMING_SOON.map((c) => (
+            <div key={c.key} className="metric disabled">
+              <div>
+                <div className="metric-name">{c.label}</div>
+                <div className="metric-detail">{c.levels.join(' · ')}</div>
+              </div>
+              <div className="metric-pts muted num">up to {c.max}</div>
+            </div>
+          ))}
+          <p className="hint" style={{ margin: '8px 0 0' }}>Not worth points yet. Your league will turn these on later.</p>
         </div>
 
         {(foods.length > 0 || workouts.length > 0) && (

@@ -154,7 +154,7 @@ Do this once with two phones to make sure everything is connected.
 
 The **Fitness** tab is your own watch dashboard: calories burned (active, resting, total), active minutes, steps, distance, floors, stand hours, resting heart rate, HRV, blood oxygen, breathing rate, VO2 max, sleep with stages, every workout's pace, heart rate, calories, climb, cadence and power, a week chart, streaks and bests. Each tile shows how today compares with your 7-day average.
 
-**How it feeds the points.** Watch workouts score exactly like logged ones (the day is still worth 115 at most). What changes is effort: instead of you picking Easy/Medium/Hard, it's set from the workout's average heart rate compared with your max heart rate (cardio: hard from 78%, medium from 65%; strength: hard from 72%, medium from 60%). Your max is the highest heart rate seen in your workouts, or set it yourself by tapping it on the Fitness tab. A "How did it feel?" rating on Strava wins if you set one.
+**How it feeds the points.** Watch workouts score exactly like logged ones (the day is still capped at the same maxes). What changes is effort: instead of you picking Easy/Medium/Hard, it's set from the workout's average heart rate compared with your max heart rate (cardio: hard from 78%, medium from 65%; strength: hard from 72%, medium from 60%). Your max is the highest heart rate seen in your workouts, or set it yourself by tapping it on the Fitness tab. A "How did it feel?" rating on Strava wins if you set one.
 
 **What friends see.** League → **Fitness** shows everyone's daily and weekly **calories burned, active minutes, distance, steps and number of workouts**. That's always on. Heart rate, sleep and everything else on the Fitness tab stay private, and so does food. The fitness board is just for bragging rights: it doesn't change matchups.
 
@@ -280,10 +280,12 @@ Install Java from https://adoptium.net (pick version 25 or newer). The first `te
 
 All scoring lives in one pure file, `src/scoring/scoring.ts`, with tests in `src/scoring/scoring.test.ts`. The **Rules** tab in the app explains it in plain English. In short:
 
-- A day is worth up to **115**: 100 base points plus up to 15 bonus points.
-- **Calories:** points rise in proportion below your range, you get full points inside it, and they drop to 0 at 30% over the top.
-- **Protein:** points rise in proportion up to your target, then stop.
-- **Strength and cardio:** max × (minutes ÷ target minutes, capped at 1) × effort (0.6 / 0.8 / 1.0). Sessions add up, capped at the max.
+- A day is worth up to **175**: strength 42 + cardio 44 + calories 48 + protein 26 + bonus 15. Same for every goal.
+- **Levels stack:** every level you reach adds its points on top; between levels points rise evenly.
+- **Strength:** 30 min +8, 45 min +14, 60 min +20 (= 42). **Cardio:** 15 min +8, 30 min +16, 60 min +20 (= 44). Those are Hard; Medium earns 80%, Easy 60%. Same-day sessions add their minutes.
+- **Calories eaten:** Gain weight stacks 1,000 +4, 1,500 +5, 2,000 +6, 2,500 +8, 2,800 +10, 3,000 +15 (= 48). Lose weight and Maintain get the full 48 inside their own range, in proportion below it, dropping to 0 at 30% over the top.
+- **Protein:** up to 26, in proportion to your target.
+- **Coming soon (0 points for now):** sleep (17), steps (15), calories burned (34), from watch data.
 - **Bonus:** walk 5, stretching or arm care 4, sauna 3, cold plunge 3. Each counts once a day.
 - **Rest days:** up to 3 a week, chosen before the week starts. Strength and cardio on a rest day = your average from that week's training days.
 - **Weeks** run Monday to Sunday, Toronto time. The live score is the average of the days so far; the final score is the average of all 7 days.

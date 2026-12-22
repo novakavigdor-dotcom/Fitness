@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { BONUS_POINTS, dayTotal, isPerfectDay, type Effort, type WorkoutType } from '../scoring/scoring';
+import { BONUS_POINTS, DAY_MAX, dayTotal, isPerfectDay, type Effort, type WorkoutType } from '../scoring/scoring';
 import { useBanner } from '../components/Banner';
 import { IconCheck, IconStar, WORKOUT_ICON } from '../components/icons';
 import { NumberField, Sheet } from '../components/ui';
@@ -31,7 +31,7 @@ function useCelebrate() {
     const after = dayTotal(myDayPoints(change(state), date).points);
     const delta = after - before;
     if (isPerfectDay(after) && !isPerfectDay(before)) {
-      banner({ text: 'Perfect day. 115 locked in', tone: 'gold', undo, icon: <IconStar size={18} /> });
+      banner({ text: `Perfect day. ${DAY_MAX} locked in`, tone: 'gold', undo, icon: <IconStar size={18} /> });
       return;
     }
     const sign = delta >= 0 ? '+' : '−';

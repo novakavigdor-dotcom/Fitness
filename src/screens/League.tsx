@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BONUS_POINTS, CATEGORY_MAXES, GOAL_LABEL, fmtAvg } from '../scoring/scoring';
+import { BONUS_POINTS, CARDIO_LEVELS, COMING_SOON, DAY_MAX, GAIN_CALORIE_LEVELS, GOAL_LABEL, STRENGTH_LEVELS, fmtAvg, type Level } from '../scoring/scoring';
 import { Avatar, Sheet } from '../components/ui';
 import { IconChat, IconCrown } from '../components/icons';
 import { useBanner } from '../components/Banner';
@@ -108,7 +108,7 @@ function PlayerSheet({ lv, uid, onClose }: { lv: LeagueView; uid: string; onClos
   const m = lv.memberById.get(uid);
   const s: PlayerSummary | undefined = lv.season.get(uid);
   const goal = memberGoalFor(m, currentMonday())?.goal;
-  const maxWeekly = 115;
+  const maxWeekly = DAY_MAX;
   return (
     <Sheet title={m?.name ?? 'Player'} onClose={onClose}>
       <div className="stack">
@@ -336,56 +336,72 @@ export function ShareCode({ code, name, onCopied }: { code: string; name: string
   );
 }
 
+function LevelTable({ unit, levels }: { unit: string; levels: Level[] }) {
+  let sum = 0;
+  return (
+    <table>
+      <thead>
+        <tr>
+          <th>Reach</th>
+          <th>Adds</th>
+          <th>Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        {levels.map((l) => {
+          sum += l.pts;
+          return (
+            <tr key={l.at}>
+              <td className="num">
+                {l.at.toLocaleString()} {unit}
+              </td>
+              <td className="num">+{l.pts}</td>
+              <td className="num">{sum}</td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+}
+
 function Rules() {
-  const goals = ['build', 'lose', 'balanced'] as const;
   return (
     <div className="stack rules">
       <div className="card">
         <h3>How a day is scored</h3>
         <p>
-          Every day is worth up to <b>115 points</b>: 100 from food and training, plus up to 15 bonus points. How the 100 is split depends on
-          your goal.
+          Every day is worth up to <b>{DAY_MAX} points</b>: strength 42, cardio 44, calories 48, protein 26 and bonus 15. Levels stack: every
+          level you reach adds its points on top of the ones below. In between levels, points rise evenly.
         </p>
-        <table>
-          <thead>
-            <tr>
-              <th>Goal</th>
-              <th>Cal</th>
-              <th>Protein</th>
-              <th>Strength</th>
-              <th>Cardio</th>
-            </tr>
-          </thead>
-          <tbody>
-            {goals.map((g) => (
-              <tr key={g}>
-                <td>{GOAL_LABEL[g]}</td>
-                <td className="num">{CATEGORY_MAXES[g].cal}</td>
-                <td className="num">{CATEGORY_MAXES[g].pro}</td>
-                <td className="num">{CATEGORY_MAXES[g].str}</td>
-                <td className="num">{CATEGORY_MAXES[g].car || '–'}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
       </div>
       <div className="card">
-        <h3>Calories</h3>
+        <h3>Strength</h3>
+        <LevelTable unit="min" levels={STRENGTH_LEVELS} />
+        <h3>Cardio</h3>
+        <LevelTable unit="min" levels={CARDIO_LEVELS} />
         <p>
-          Land anywhere in your range for full points. Below the range you earn points in proportion (half the bottom number = half the points).
-          Above the range, points drop evenly and hit zero at 30% over the top. Eating less than your range never beats hitting it.
+          Points shown are for Hard. Medium earns 80% and Easy 60%. Sessions on the same day add their minutes together. Watch workouts set
+          the effort from heart rate.
+        </p>
+      </div>
+      <div className="card">
+        <h3>Calories eaten</h3>
+        <p>
+          <b>{GOAL_LABEL.build}:</b> the more you eat, the more you earn:
+        </p>
+        <LevelTable unit="cal" levels={GAIN_CALORIE_LEVELS} />
+        <p>
+          <b>
+            {GOAL_LABEL.lose} and {GOAL_LABEL.balanced}:
+          </b>{' '}
+          land anywhere in your own range for the full 48. Below the range you earn points in proportion. Above it, points drop evenly and hit
+          zero at 30% over the top.
         </p>
       </div>
       <div className="card">
         <h3>Protein</h3>
-        <p>Points grow in proportion to your target and stop at full points once you hit it.</p>
-      </div>
-      <div className="card">
-        <h3>Strength and cardio</h3>
-        <p>
-          Each session earns: category max × (minutes ÷ your target minutes, up to 1) × effort. Effort is easy 0.6, medium 0.8, hard 1.0. Two
-          sessions add together, up to the max.
-        </p>
+        <p>Up to 26 points, growing in proportion to your target and stopping once you hit it.</p>
       </div>
       <div className="card">
         <h3>Bonus (once a day each)</h3>
@@ -394,6 +410,20 @@ function Rules() {
           <li>Stretching or arm care: {BONUS_POINTS.stretch}</li>
           <li>Sauna: {BONUS_POINTS.sauna}</li>
           <li>Cold plunge: {BONUS_POINTS.cold}</li>
+        </ul>
+      </div>
+      <div className="card">
+        <h3>Coming soon</h3>
+        <p>Planned, from your watch, not worth points yet:</p>
+        <ul>
+          {COMING_SOON.map((c) => (
+            <li key={c.key}>
+              <b>
+                {c.label} (up to {c.max}):
+              </b>{' '}
+              {c.levels.join(' · ')}
+            </li>
+          ))}
         </ul>
       </div>
       <div className="card">

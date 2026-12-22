@@ -48,10 +48,9 @@ service cloud.firestore {
     }
 
     // ------------------------------------------------------------- scoring
+    // Same for every goal (src/scoring/scoring.ts CATEGORY_MAXES).
     function maxes(goal) {
-      return goal == 'build' ? { 'cal': 21, 'pro': 31, 'str': 48, 'car': 0 }
-           : goal == 'lose'  ? { 'cal': 31, 'pro': 21, 'str': 26, 'car': 22 }
-           :                   { 'cal': 26, 'pro': 26, 'str': 28, 'car': 20 };
+      return { 'cal': 48, 'pro': 26, 'str': 42, 'car': 44 };
     }
     function isGoal(g) { return g in ['build', 'lose', 'balanced']; }
     function pts(v, max) { return v is number && v >= 0 && v <= max + 0.0001; }

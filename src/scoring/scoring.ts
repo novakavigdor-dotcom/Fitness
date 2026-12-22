@@ -4,8 +4,10 @@
  * Pure functions only: no Firebase, no React, no clocks. Every number is kept
  * unrounded; round only when showing it on screen (see fmtPts / fmtAvg).
  *
- * A day is worth at most 115: 100 base points split across four categories
- * (the split depends on the player's goal) plus up to 15 bonus points.
+ * A day is worth at most 175: strength 42 + cardio 44 + calories 48 +
+ * protein 26 + bonus 15. Strength, cardio and (for Gain weight) calories use
+ * stacking levels: every level you reach adds its points on top.
+ * Sleep, steps and calories burned are planned (COMING_SOON) and score 0.
  */
 
 export type Goal = 'build' | 'lose' | 'balanced';
@@ -21,9 +23,9 @@ export interface Targets {
   calMax: number;
   /** Protein target in grams. */
   protein: number;
-  /** Strength minutes per training day. */
+  /** No longer used for points (strength and cardio use fixed levels). Kept for old profiles. */
   strengthMin: number;
-  /** Cardio minutes per training day (ignored when the goal has no cardio). */
+  /** No longer used for points. Kept for old profiles. */
   cardioMin: number;
 }
 
@@ -53,11 +55,73 @@ export const GOAL_LABEL: Record<Goal, string> = {
   balanced: 'Maintain',
 };
 
+/** The same for every goal; goals only change how calories eaten score. */
+const MAXES: Record<Category, number> = { cal: 48, pro: 26, str: 42, car: 44 };
 export const CATEGORY_MAXES: Record<Goal, Record<Category, number>> = {
-  build: { cal: 21, pro: 31, str: 48, car: 0 },
-  lose: { cal: 31, pro: 21, str: 26, car: 22 },
-  balanced: { cal: 26, pro: 26, str: 28, car: 20 },
+  build: MAXES,
+  lose: MAXES,
+  balanced: MAXES,
 };
+
+/** A level: reach `at` and earn `pts` more, on top of every level below it. */
+export interface Level {
+  at: number;
+  pts: number;
+}
+
+/** Strength minutes (points at Hard effort). 60 min = 8 + 14 + 20 = 42. */
+export const STRENGTH_LEVELS: Level[] = [
+  { at: 30, pts: 8 },
+  { at: 45, pts: 14 },
+  { at: 60, pts: 20 },
+];
+
+/** Cardio minutes (points at Hard effort). 60 min = 8 + 16 + 20 = 44. */
+export const CARDIO_LEVELS: Level[] = [
+  { at: 15, pts: 8 },
+  { at: 30, pts: 16 },
+  { at: 60, pts: 20 },
+];
+
+/** Calories eaten, Gain weight only. 3,000 cal = 48. */
+export const GAIN_CALORIE_LEVELS: Level[] = [
+  { at: 1000, pts: 4 },
+  { at: 1500, pts: 5 },
+  { at: 2000, pts: 6 },
+  { at: 2500, pts: 8 },
+  { at: 2800, pts: 10 },
+  { at: 3000, pts: 15 },
+];
+
+/** Planned categories that need watch data. Shown as "coming soon", worth 0 for now. */
+export const COMING_SOON: { key: string; label: string; max: number; levels: string[] }[] = [
+  { key: 'sleep', label: 'Sleep', max: 17, levels: ['6 h: 3', '7 h: 4', '8 h+: 5', 'Deep sleep 1 h: 3', 'REM 1 h: 2'] },
+  { key: 'steps', label: 'Steps', max: 15, levels: ['5,000: 3', '10,000: 4', '15,000: 8'] },
+  { key: 'burn', label: 'Calories burned', max: 34, levels: ['1,000: 6', '2,000: 12', '3,500+: 16'] },
+];
+
+/**
+ * Stacking levels, smoothed: points rise evenly between levels, so 40 min
+ * of strength is worth more than 30 and less than 45. Capped at the top level.
+ */
+export function levelPoints(value: number, levels: Level[]): number {
+  const v = clean(value);
+  let prevAt = 0;
+  let sum = 0;
+  for (const l of levels) {
+    if (v >= l.at) {
+      sum += l.pts;
+      prevAt = l.at;
+      continue;
+    }
+    return sum + (l.pts * (v - prevAt)) / (l.at - prevAt);
+  }
+  return sum;
+}
+
+export function levelsMax(levels: Level[]): number {
+  return levels.reduce((s, l) => s + l.pts, 0);
+}
 
 export const BONUS_POINTS: Record<BonusType, number> = {
   walk: 5,
@@ -67,8 +131,8 @@ export const BONUS_POINTS: Record<BonusType, number> = {
 };
 
 export const BONUS_MAX = 15;
-export const BASE_MAX = 100;
-export const DAY_MAX = BASE_MAX + BONUS_MAX; // 115
+export const BASE_MAX = MAXES.cal + MAXES.pro + MAXES.str + MAXES.car; // 160
+export const DAY_MAX = BASE_MAX + BONUS_MAX; // 175
 
 export const EFFORT_MULTIPLIER: Record<Effort, number> = {
   easy: 0.6,
@@ -113,6 +177,11 @@ export function caloriePoints(calories: number, calMin: number, calMax: number, 
   return m * (1 - (cal - hi) / (limit - hi));
 }
 
+/** Gain weight: the more you eat, the more you earn, by stacking levels up to 3,000 cal. */
+export function gainCaloriePoints(calories: number): number {
+  return levelPoints(calories, GAIN_CALORIE_LEVELS);
+}
+
 /** Protein: in proportion up to the target, then capped. */
 export function proteinPoints(grams: number, target: number, max: number): number {
   const g = clean(grams);
@@ -123,25 +192,20 @@ export function proteinPoints(grams: number, target: number, max: number): numbe
 }
 
 /**
- * One training session: max × (minutes / target, capped at 1) × effort.
+ * Strength or cardio for the day: the day's minutes add up and go through the
+ * levels, then × effort (easy 0.6, medium 0.8, hard 1.0). With sessions of
+ * different effort, the effort is averaged by minutes.
  */
-export function sessionPoints(minutes: number, effort: Effort, targetMinutes: number, max: number): number {
-  const mins = clean(minutes);
-  const t = clean(targetMinutes);
-  const m = clean(max);
-  if (t === 0 || m === 0) return 0;
-  const mult = EFFORT_MULTIPLIER[effort] ?? 0;
-  return m * Math.min(1, mins / t) * mult;
-}
-
-/** Several sessions of the same kind add together, capped at the category max. */
-export function trainingPoints(
-  sessions: { minutes: number; effort: Effort }[],
-  targetMinutes: number,
-  max: number,
-): number {
-  const total = sessions.reduce((sum, s) => sum + sessionPoints(s.minutes, s.effort, targetMinutes, max), 0);
-  return Math.min(clean(max), total);
+export function trainingPoints(sessions: { minutes: number; effort: Effort }[], levels: Level[]): number {
+  let minutes = 0;
+  let weighted = 0;
+  for (const s of sessions) {
+    const m = clean(s.minutes);
+    minutes += m;
+    weighted += m * (EFFORT_MULTIPLIER[s.effort] ?? 0);
+  }
+  if (minutes === 0) return 0;
+  return Math.min(levelsMax(levels), levelPoints(minutes, levels) * (weighted / minutes));
 }
 
 /** Each bonus counts once a day. */
@@ -164,10 +228,10 @@ export function dayPoints(
   const calories = foods.reduce((s, f) => s + clean(f.cal), 0);
   const protein = foods.reduce((s, f) => s + clean(f.protein), 0);
   return {
-    cal: caloriePoints(calories, targets.calMin, targets.calMax, maxes.cal),
+    cal: goal === 'build' ? gainCaloriePoints(calories) : caloriePoints(calories, targets.calMin, targets.calMax, maxes.cal),
     pro: proteinPoints(protein, targets.protein, maxes.pro),
-    str: trainingPoints(workouts.filter((w) => w.type === 'strength'), targets.strengthMin, maxes.str),
-    car: trainingPoints(workouts.filter((w) => w.type === 'cardio'), targets.cardioMin, maxes.car),
+    str: trainingPoints(workouts.filter((w) => w.type === 'strength'), STRENGTH_LEVELS),
+    car: trainingPoints(workouts.filter((w) => w.type === 'cardio'), CARDIO_LEVELS),
     bon: bonusPoints(workouts.map((w) => w.type)),
   };
 }
@@ -321,9 +385,9 @@ export interface WinInput {
 }
 
 /** Typical day-to-day spread of a daily score, in points. */
-export const DAILY_SPREAD = 25;
+export const DAILY_SPREAD = 38;
 /** How unsure we are that a player's season average is their true level, in points. */
-export const AVERAGE_SPREAD = 10;
+export const AVERAGE_SPREAD = 15;
 export const MIN_LOGGED_DAYS_FOR_ODDS = 3;
 
 function normalCdf(z: number): number {

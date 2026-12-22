@@ -5,9 +5,9 @@ import { NumberField } from '../components/ui';
 import { parseNum } from '../data/util';
 
 export const GOAL_INFO: Record<Goal, { blurb: string; Icon: typeof IconStrength }> = {
-  build: { blurb: 'Bulk up: eat in a surplus, lift heavy, lots of protein. No cardio category.', Icon: IconStrength },
-  lose: { blurb: 'Cut: eat in a deficit. Calories count most, plus cardio and strength.', Icon: IconCardio },
-  balanced: { blurb: 'Stay where you are: a bit of everything, food, protein, lifting and cardio.', Icon: IconProtein },
+  build: { blurb: 'Bulk up: the more you eat, the more calorie points, up to 3,000 cal.', Icon: IconStrength },
+  lose: { blurb: 'Cut: full calorie points for staying inside your own range.', Icon: IconCardio },
+  balanced: { blurb: 'Stay where you are: full calorie points for staying inside your own range.', Icon: IconProtein },
 };
 
 export function GoalPicker({ value, onChange }: { value: Goal | null; onChange: (g: Goal) => void }) {
@@ -25,7 +25,7 @@ export function GoalPicker({ value, onChange }: { value: Goal | null; onChange: 
               <b>{GOAL_LABEL[g]}</b>
               <small>{blurb}</small>
               <small className="num">
-                Calories {m.cal} · Protein {m.pro} · Strength {m.str} · Cardio {m.car || '–'}
+                Calories {m.cal} · Protein {m.pro} · Strength {m.str} · Cardio {m.car}
               </small>
             </span>
           </button>
@@ -55,14 +55,12 @@ export function parseTargets(d: TargetDraft, goal: Goal): { targets?: Targets; e
   const calMin = parseNum(d.calMin);
   const calMax = parseNum(d.calMax);
   const protein = parseNum(d.protein);
-  const strengthMin = parseNum(d.strengthMin);
-  const cardioMin = parseNum(d.cardioMin) ?? 0;
   if (!calMin || !calMax) return { error: 'Enter the bottom and top of your calorie range.' };
   if (calMax < calMin) return { error: 'The top of the calorie range must be at least the bottom.' };
   if (!protein) return { error: 'Enter your protein target.' };
-  if (!strengthMin) return { error: 'Enter your strength minutes per training day.' };
-  if (goal !== 'build' && !cardioMin) return { error: 'Enter your cardio minutes per training day.' };
-  return { targets: { calMin, calMax, protein, strengthMin, cardioMin } };
+  void goal;
+  // Strength and cardio now use fixed levels for everyone; these are kept only for old profiles.
+  return { targets: { calMin, calMax, protein, strengthMin: parseNum(d.strengthMin) ?? 60, cardioMin: parseNum(d.cardioMin) ?? 60 } };
 }
 
 export function TargetsForm({ draft, onChange, goal }: { draft: TargetDraft; onChange: (d: TargetDraft) => void; goal: Goal }) {
@@ -77,19 +75,11 @@ export function TargetsForm({ draft, onChange, goal }: { draft: TargetDraft; onC
         <NumberField label="CALORIES TO" value={draft.calMax} onChange={set('calMax')} suffix="cal" />
       </div>
       <NumberField label="PROTEIN" value={draft.protein} onChange={set('protein')} suffix="g" />
-      <div className="grid-2">
-        <NumberField label="STRENGTH / DAY" value={draft.strengthMin} onChange={set('strengthMin')} suffix="min" />
-        {goal !== 'build' ? (
-          <NumberField label="CARDIO / DAY" value={draft.cardioMin} onChange={set('cardioMin')} suffix="min" />
-        ) : (
-          <div className="field">
-            <span>CARDIO</span>
-            <div className="input" style={{ display: 'flex', alignItems: 'center', color: 'var(--label)' }}>
-              Not in this goal
-            </div>
-          </div>
-        )}
-      </div>
+      {goal === 'build' && (
+        <p className="hint" style={{ margin: 0 }}>
+          Gain weight: calorie points stack up to 3,000 cal eaten. Your range is still shown on Today as a guide.
+        </p>
+      )}
     </div>
   );
 }

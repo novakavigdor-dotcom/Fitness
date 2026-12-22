@@ -415,17 +415,17 @@ describe('scores', () => {
 
   it('points cannot go over a category max', async () => {
     const alice = db('alice');
-    await assertFails(setDoc(ref(alice, 'alice', MONDAY), scoreDoc('alice', MONDAY, TODAY, pts({ cal: 27 }))));
+    await assertFails(setDoc(ref(alice, 'alice', MONDAY), scoreDoc('alice', MONDAY, TODAY, pts({ cal: 49 }))));
     await assertFails(setDoc(ref(alice, 'alice', MONDAY), scoreDoc('alice', MONDAY, TODAY, pts({ bon: 16 }))));
     await assertFails(setDoc(ref(alice, 'alice', MONDAY), scoreDoc('alice', MONDAY, TODAY, pts({ str: -1 }))));
   });
 
-  it('a different goal with bigger maxes cannot be claimed', async () => {
+  it('switching goal does not raise the caps (strength stays at most 42)', async () => {
     const alice = db('alice');
-    // alice's goal is balanced (strength max 28); build muscle would allow 48
     await assertFails(
-      setDoc(ref(alice, 'alice', MONDAY), { ...scoreDoc('alice', MONDAY, TODAY, pts({ str: 48 })), goal: 'build' }),
+      setDoc(ref(alice, 'alice', MONDAY), { ...scoreDoc('alice', MONDAY, TODAY, pts({ str: 43 })), goal: 'build' }),
     );
+    await assertSucceeds(setDoc(ref(alice, 'alice', MONDAY), scoreDoc('alice', MONDAY, TODAY, pts({ str: 42, car: 44, cal: 48 }))));
   });
 
   it('locked days cannot be changed', async () => {

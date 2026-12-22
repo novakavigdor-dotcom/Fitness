@@ -15,8 +15,12 @@ import {
   outcome,
   proteinPoints,
   scoreWeek,
-  sessionPoints,
   trainingPoints,
+  levelPoints,
+  gainCaloriePoints,
+  STRENGTH_LEVELS,
+  CARDIO_LEVELS,
+  COMING_SOON,
   validRestDays,
   winProbability,
   type Goal,
@@ -28,17 +32,16 @@ const WEEK = ['2027-01-04', '2027-01-05', '2027-01-06', '2027-01-07', '2027-01-0
 const day = (p: Partial<DayPoints>): DayPoints => ({ cal: 0, pro: 0, str: 0, car: 0, bon: 0, ...p });
 
 describe('category maxes', () => {
-  it('every goal adds up to 100 base points, 115 with bonus', () => {
+  it('every goal: strength 42, cardio 44, calories 48, protein 26; 175 with bonus', () => {
     for (const g of Object.keys(CATEGORY_MAXES) as Goal[]) {
-      const m = CATEGORY_MAXES[g];
-      expect(m.cal + m.pro + m.str + m.car).toBe(100);
+      expect(CATEGORY_MAXES[g]).toEqual({ cal: 48, pro: 26, str: 42, car: 44 });
     }
-    expect(DAY_MAX).toBe(115);
+    expect(DAY_MAX).toBe(175);
     expect(BONUS_MAX).toBe(15);
   });
 
-  it('build muscle has no cardio', () => {
-    expect(CATEGORY_MAXES.build.car).toBe(0);
+  it('coming-soon watch categories add 66 more (241 once on)', () => {
+    expect(COMING_SOON.reduce((s, c) => s + c.max, 0)).toBe(66);
   });
 });
 
@@ -94,30 +97,50 @@ describe('protein', () => {
   });
 });
 
-describe('strength and cardio', () => {
-  it('max × minutes/target × effort', () => {
-    expect(sessionPoints(60, 'hard', 60, 48)).toBe(48);
-    expect(sessionPoints(60, 'medium', 60, 48)).toBeCloseTo(38.4);
-    expect(sessionPoints(60, 'easy', 60, 48)).toBeCloseTo(28.8);
-    expect(sessionPoints(30, 'hard', 60, 48)).toBe(24);
+describe('strength and cardio levels', () => {
+  const hard = (minutes: number) => [{ minutes, effort: 'hard' as const }];
+  it('strength levels stack: 30 min 8, 45 min 22, 60 min 42', () => {
+    expect(trainingPoints(hard(30), STRENGTH_LEVELS)).toBe(8);
+    expect(trainingPoints(hard(45), STRENGTH_LEVELS)).toBe(22);
+    expect(trainingPoints(hard(60), STRENGTH_LEVELS)).toBe(42);
+    expect(trainingPoints(hard(120), STRENGTH_LEVELS)).toBe(42);
   });
 
-  it('minutes over the target are capped at 1', () => {
-    expect(sessionPoints(180, 'medium', 60, 48)).toBeCloseTo(38.4);
+  it('cardio levels stack: 15 min 8, 30 min 24, 60 min 44', () => {
+    expect(trainingPoints(hard(15), CARDIO_LEVELS)).toBe(8);
+    expect(trainingPoints(hard(30), CARDIO_LEVELS)).toBe(24);
+    expect(trainingPoints(hard(60), CARDIO_LEVELS)).toBe(44);
   });
 
-  it('adds sessions together and caps at the max', () => {
-    expect(trainingPoints([{ minutes: 30, effort: 'hard' }, { minutes: 30, effort: 'hard' }], 60, 48)).toBe(48);
-    expect(trainingPoints([{ minutes: 60, effort: 'hard' }, { minutes: 60, effort: 'hard' }], 60, 48)).toBe(48);
-    expect(trainingPoints([{ minutes: 30, effort: 'easy' }, { minutes: 30, effort: 'medium' }], 60, 48)).toBeCloseTo(
-      14.4 + 19.2,
-    );
-    expect(trainingPoints([], 60, 48)).toBe(0);
+  it('rises evenly between levels', () => {
+    expect(levelPoints(15, STRENGTH_LEVELS)).toBe(4);
+    expect(levelPoints(52.5, STRENGTH_LEVELS)).toBe(32);
+    expect(levelPoints(45, CARDIO_LEVELS)).toBe(34);
   });
 
-  it('a zero target or zero max gives 0 (no divide by zero)', () => {
-    expect(sessionPoints(45, 'hard', 0, 48)).toBe(0);
-    expect(trainingPoints([{ minutes: 45, effort: 'hard' }], 30, 0)).toBe(0);
+  it('effort: medium 80%, easy 60%', () => {
+    expect(trainingPoints([{ minutes: 60, effort: 'medium' }], STRENGTH_LEVELS)).toBeCloseTo(33.6);
+    expect(trainingPoints([{ minutes: 60, effort: 'easy' }], STRENGTH_LEVELS)).toBeCloseTo(25.2);
+  });
+
+  it('sessions add their minutes; effort averaged by minutes', () => {
+    expect(trainingPoints([...hard(30), ...hard(30)], STRENGTH_LEVELS)).toBe(42);
+    expect(trainingPoints([{ minutes: 30, effort: 'easy' }, { minutes: 30, effort: 'hard' }], STRENGTH_LEVELS)).toBeCloseTo(42 * 0.8);
+    expect(trainingPoints([], STRENGTH_LEVELS)).toBe(0);
+    expect(trainingPoints([{ minutes: NaN, effort: 'hard' }], STRENGTH_LEVELS)).toBe(0);
+  });
+});
+
+describe('gain weight calories', () => {
+  it('stack up to 48 at 3,000 cal', () => {
+    expect(gainCaloriePoints(1000)).toBe(4);
+    expect(gainCaloriePoints(1500)).toBe(9);
+    expect(gainCaloriePoints(2000)).toBe(15);
+    expect(gainCaloriePoints(2500)).toBe(23);
+    expect(gainCaloriePoints(2800)).toBe(33);
+    expect(gainCaloriePoints(3000)).toBe(48);
+    expect(gainCaloriePoints(4500)).toBe(48);
+    expect(gainCaloriePoints(0)).toBe(0);
   });
 });
 
@@ -140,12 +163,12 @@ describe('bonus', () => {
 });
 
 describe('a whole day', () => {
-  it('a perfect day is exactly 115', () => {
+  it('a perfect day is exactly 175', () => {
     const p = dayPoints(
       [{ cal: 2400, protein: 170 }],
       [
         { type: 'strength', minutes: 60, effort: 'hard' },
-        { type: 'cardio', minutes: 30, effort: 'hard' },
+        { type: 'cardio', minutes: 60, effort: 'hard' },
         { type: 'walk', minutes: 30, effort: 'easy' },
         { type: 'stretch', minutes: 10, effort: 'easy' },
         { type: 'sauna', minutes: 15, effort: 'easy' },
@@ -154,19 +177,27 @@ describe('a whole day', () => {
       'balanced',
       T,
     );
-    expect(dayTotal(p)).toBe(115);
+    expect(dayTotal(p)).toBe(175);
     expect(isPerfectDay(dayTotal(p))).toBe(true);
   });
 
-  it('build muscle ignores cardio', () => {
-    const p = dayPoints([], [{ type: 'cardio', minutes: 60, effort: 'hard' }], 'build', T);
-    expect(p.car).toBe(0);
+  it('a perfect day: cardio needs 60 min, strength 60 min, all hard', () => {
+    const p = dayPoints([{ cal: 3000, protein: 170 }], [
+      { type: 'strength', minutes: 60, effort: 'hard' },
+      { type: 'cardio', minutes: 60, effort: 'hard' },
+    ], 'build', T);
+    expect(p).toEqual({ cal: 48, pro: 26, str: 42, car: 44, bon: 0 });
+  });
+
+  it('gain weight scores calories by levels, not by range', () => {
+    expect(dayPoints([{ cal: 2000, protein: 0 }], [], 'build', T).cal).toBe(15);
+    expect(dayPoints([{ cal: 2400, protein: 0 }], [], 'balanced', T).cal).toBe(48);
   });
 
   it('sums food from several entries', () => {
     const p = dayPoints([{ cal: 1200, protein: 80 }, { cal: 1200, protein: 80 }], [], 'lose', T);
-    expect(p.cal).toBe(31);
-    expect(p.pro).toBe(21);
+    expect(p.cal).toBe(48);
+    expect(p.pro).toBe(26);
   });
 
   it('nothing logged is 0', () => {
@@ -174,14 +205,14 @@ describe('a whole day', () => {
   });
 
   it('clampDay never lets points go over a category max', () => {
-    const c = clampDay(day({ cal: 99, pro: -4, str: 49, car: 5, bon: 40 }), 'build');
-    expect(c).toEqual({ cal: 21, pro: 0, str: 48, car: 0, bon: 15 });
+    const c = clampDay(day({ cal: 99, pro: -4, str: 49, car: 50, bon: 40 }), 'build');
+    expect(c).toEqual({ cal: 48, pro: 0, str: 42, car: 44, bon: 15 });
   });
 
   it('does not round internally', () => {
     const p = dayPoints([{ cal: 1000, protein: 0 }], [], 'balanced', T);
-    expect(p.cal).toBeCloseTo((26 * 1000) / 2330, 10);
-    expect(fmtPts(p.cal)).toBe('11');
+    expect(p.cal).toBeCloseTo((48 * 1000) / 2330, 10);
+    expect(fmtPts(p.cal)).toBe('21');
     expect(fmtAvg(96.849)).toBe('96.8');
   });
 });
