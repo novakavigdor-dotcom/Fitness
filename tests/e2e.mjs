@@ -266,7 +266,8 @@ try {
     if (body.action === 'activities') {
       return reply({
         activities: [
-          { id: 9001, name: 'Lunch Run', sport_type: 'Run', start_date_local: at('12:00:00'), moving_time: 1800, elapsed_time: 1900, perceived_exertion: 9 },
+          { id: 9001, name: 'Lunch Run', sport_type: 'Run', start_date_local: at('12:00:00'), moving_time: 1800, elapsed_time: 1900, perceived_exertion: 9,
+            distance: 5600, average_heartrate: 158, max_heartrate: 176, total_elevation_gain: 40, average_speed: 3.11, calories: 410, start_latlng: [43.6, -79.4], map: { summary_polyline: 'abc' } },
           { id: 9002, name: 'Evening Yoga', sport_type: 'Yoga', start_date_local: at('19:00:00'), moving_time: 1200, elapsed_time: 1200 },
           { id: 9003, name: 'Oops', sport_type: 'Walk', start_date_local: at('08:00:00'), moving_time: 60, elapsed_time: 60 },
           { id: 9004, name: 'Old Ride', sport_type: 'Ride', start_date_local: '2020-01-01T08:00:00Z', moving_time: 3600, elapsed_time: 3600 },
@@ -276,7 +277,7 @@ try {
     return reply({ ok: true });
   });
 
-  await alice.getByRole('link', { name: 'Profile' }).click();
+  await alice.getByRole('link', { name: 'Fitness' }).click();
   await alice.getByRole('button', { name: 'Connect with Strava' }).click();
   await alice.getByText(/Strava connected · 2 workouts added/).waitFor({ timeout: 20000 });
   ok(true, 'Alice connected Strava and 2 workouts came in (too-short and old ones skipped)');
@@ -292,17 +293,27 @@ try {
     await alice.waitForTimeout(500);
     await alice.screenshot({ path: `${process.env.E2E_SHOTS}/strava-edit.png` });
     await alice.keyboard.press('Escape');
-    await alice.goto(`${URL}/profile`);
+    await alice.goto(`${URL}/fitness`);
   }
 
-  await alice.getByRole('link', { name: 'Profile' }).click();
+  await alice.getByRole('link', { name: 'Fitness' }).click();
   await alice.getByRole('button', { name: 'Sync now' }).click();
   await alice.getByText('Up to date. No new workouts.').waitFor();
-  if (process.env.E2E_SHOTS) {
-    await alice.getByText('Watch sync').scrollIntoViewIfNeeded();
-    await alice.screenshot({ path: `${process.env.E2E_SHOTS}/strava-profile.png` });
-  }
   ok(true, 'syncing again does not add the same workouts twice');
+
+  // The run's details show on the Fitness tab
+  await alice.getByText('Lunch Run').waitFor();
+  const runCard = await alice.locator('.fit-workout', { hasText: 'Lunch Run' }).textContent();
+  ok(/5\.60? km/.test(runCard) && /158 bpm/.test(runCard) && /410 cal/.test(runCard), 'Fitness tab shows the run: distance, heart rate, calories');
+  const savedRun = await alice.evaluate(async ([uid]) => {
+    const t = await window.__test.token();
+    const r = await fetch(`http://127.0.0.1:8080/v1/projects/demo-lockedin/databases/(default)/documents/users/${uid}/workouts/strava_9001`, { headers: { Authorization: `Bearer ${t}` } });
+    return JSON.stringify(await r.json());
+  }, [aliceUid]);
+  ok(/avgHr/.test(savedRun) && !/latlng|polyline|summary_/.test(savedRun), 'workout stats are saved, maps and GPS are not');
+  if (process.env.E2E_SHOTS) {
+    await alice.screenshot({ path: `${process.env.E2E_SHOTS}/fitness-tab.png`, fullPage: true });
+  }
 
   // Points: lose-weight cardio 30 of 30 min, hard = 22; yoga = stretch bonus 4; plus food 52
   let aliceToday = null;
@@ -335,6 +346,49 @@ try {
     return { conn: await get(`users/${aliceId}/integrations/strava`), workouts: await get(`users/${aliceId}/workouts`) };
   }, [aliceUid]);
   ok(peekStrava.conn === 403 && peekStrava.workouts === 403, `Bob CANNOT read Alice's Strava connection or workouts (HTTP ${peekStrava.conn}, ${peekStrava.workouts})`);
+
+  // ------------------------------------------------- Apple Health link + shared totals
+  console.log('Fitness: Apple Health Shortcut link and shared totals');
+  await alice.goto(`${URL}/health#d=${torontoToday()}&steps=11,204&acal=640&rcal=1500&ex=52&dist=8.4 km&rhr=54&hrv=61&sleep=7 hr 20 min`);
+  await alice.getByText(/Apple Health synced · 11,204 steps/).waitFor({ timeout: 15000 });
+  ok(alice.url().endsWith('/fitness'), 'the Shortcut link saves the numbers and lands on Fitness (numbers removed from the address)');
+  await alice.getByText('7 h').first().waitFor();
+
+  let fit = null;
+  for (let i = 0; i < 40; i++) {
+    fit = await bob.evaluate(
+      async ([lid, aliceId, week, day]) => {
+        const t = await window.__test.token();
+        const get = (path) => fetch(`http://127.0.0.1:8080/v1/projects/demo-lockedin/databases/(default)/documents/${path}`, { headers: { Authorization: `Bearer ${t}` } });
+        const r = await get(`leagues/${lid}/fitness/${aliceId}_${week}`);
+        const body = await r.json();
+        const d = body.fields?.days?.mapValue?.fields?.[day]?.mapValue?.fields;
+        const n = (f) => Number(f?.integerValue ?? f?.doubleValue ?? 0);
+        return {
+          status: r.status,
+          day: d ? { cal: n(d.cal), min: n(d.min), steps: n(d.steps), n: n(d.n) } : null,
+          raw: JSON.stringify(body),
+          daily: (await get(`users/${aliceId}/daily/${day}`)).status,
+        };
+      },
+      [leagueId, aliceUid, mondayOf(torontoToday()), torontoToday()],
+    );
+    if (fit.day?.steps === 11204) break;
+    await bob.waitForTimeout(250);
+  }
+  ok(
+    fit.status === 200 && fit.day?.steps === 11204 && fit.day?.cal === 640 && fit.day?.min === 52 && fit.day?.n === 2,
+    `Bob can see Alice's shared daily totals (${JSON.stringify(fit.day)})`,
+  );
+  ok(!/hrv|restingHr|sleep|"54"|"61"/.test(fit.raw), 'shared totals hold no heart rate or sleep');
+  ok(fit.daily === 403, `Bob CANNOT read Alice's private watch stats (HTTP ${fit.daily})`);
+
+  await bob.getByRole('link', { name: 'League' }).click();
+  await bob.getByRole('button', { name: 'Fitness', exact: true }).click();
+  await bob.getByRole('tab', { name: 'Steps' }).click();
+  await bob.locator('.lb-row', { hasText: '11,204' }).waitFor({ timeout: 10000 });
+  ok(true, "Alice's steps show on Bob's League → Fitness board");
+  if (process.env.E2E_SHOTS) await bob.screenshot({ path: `${process.env.E2E_SHOTS}/league-fitness.png` });
 
   await alice.getByRole('button', { name: 'Disconnect Strava' }).click();
   await alice.getByRole('button', { name: 'Disconnect', exact: true }).click();

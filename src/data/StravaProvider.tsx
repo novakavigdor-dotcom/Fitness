@@ -10,7 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { deleteDoc, doc, onSnapshot, setDoc, updateDoc } from 'firebase/firestore';
 import { useBanner } from '../components/Banner';
 import { editableDates } from '../lib/time';
-import { fetchAfter, mergeSeen, needsRefresh, pickImports, type StravaActivity } from '../lib/strava';
+import { fetchAfter, highestHr, mergeSeen, needsRefresh, pickImports, referenceMaxHr, type StravaActivity } from '../lib/strava';
 import { useApp } from './AppContext';
 import { stravaClientId, stravaConfigured } from './config';
 import { getFirebase } from './firebase';
@@ -34,6 +34,8 @@ interface Conn {
   lastSync?: number;
   connectedAt?: number;
   lastError?: StravaError;
+  /** Highest heart rate seen in any activity (for effort when the player hasn't set a max). */
+  maxHrSeen?: number;
 }
 
 interface Tokens {
@@ -50,6 +52,8 @@ const AUTO_SYNC_MS = 15 * 60 * 1000;
 export function StravaProvider({ children }: { children: ReactNode }) {
   const { state } = useApp();
   const banner = useBanner();
+  const maxHrRef = useRef<number | null | undefined>(state.profile?.maxHr);
+  maxHrRef.current = state.profile?.maxHr;
   const uid = state.authUser?.uid ?? '';
   const { db } = getFirebase();
   const ref = useMemo(() => doc(db, 'users', uid, 'integrations', 'strava'), [db, uid]);
@@ -93,7 +97,25 @@ export function StravaProvider({ children }: { children: ReactNode }) {
           accessToken: c.accessToken,
           after: fetchAfter(days),
         });
-        const add = pickImports(activities, c.seen ?? [], days);
+        const maxHrSeen = highestHr(activities, c.maxHrSeen ?? 0);
+        const add = pickImports(activities, c.seen ?? [], days, referenceMaxHr(maxHrRef.current ?? undefined, maxHrSeen));
+        // Calories are only on each activity's detail page: ask for them (10 at a time).
+        for (let i = 0; i < add.length; i += 10) {
+          const chunk = add.slice(i, i + 10);
+          try {
+            const { details } = await stravaCall<{ details: { id: number; calories: number | null }[] }>({
+              action: 'details',
+              accessToken: c.accessToken,
+              ids: chunk.map((w) => Number(w.extId)),
+            });
+            for (const d of details) {
+              const w = chunk.find((x) => x.extId === String(d.id));
+              if (w && typeof d.calories === 'number' && d.calories > 0 && d.calories <= 20000) w.stats.calories = Math.round(d.calories);
+            }
+          } catch {
+            /* calories are a nice-to-have */
+          }
+        }
         const now = Date.now();
         await Promise.all(
           add.map(({ docId, ...w }, i) =>
@@ -102,7 +124,12 @@ export function StravaProvider({ children }: { children: ReactNode }) {
             ),
           ),
         );
-        await updateDoc(ref, { seen: mergeSeen(c.seen ?? [], add.map((w) => w.extId)), lastSync: now, lastError: null });
+        await updateDoc(ref, {
+          seen: mergeSeen(c.seen ?? [], add.map((w) => w.extId)),
+          lastSync: now,
+          lastError: null,
+          maxHrSeen,
+        });
         setError(null);
         if (add.length && quiet) {
           banner({ text: `${add.length} workout${add.length === 1 ? '' : 's'} added from Strava` });

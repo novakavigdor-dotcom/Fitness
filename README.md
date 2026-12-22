@@ -18,7 +18,7 @@ Fantasy football, but the players are you and your friends. You earn points from
 4. [Make Google sign-in work on phones](#4-make-google-sign-in-work-on-phones-important)
 5. [Install it on your phone](#5-install-it-on-your-phone)
 6. [Your first real test with a friend](#6-your-first-real-test-with-a-friend)
-   - [Optional: watch sync with Strava](#optional-watch-sync-with-strava-about-10-minutes)
+   - [Optional: the Fitness tab and watch sync](#optional-the-fitness-tab-and-watch-sync)
 7. [Running the tests](#7-running-the-tests)
 8. [How it works](#8-how-it-works)
 9. [Troubleshooting](#9-troubleshooting)
@@ -150,11 +150,27 @@ Do this once with two phones to make sure everything is connected.
 5. Once the season has started, log some food on phone A. Open **Matchup** on phone B: phone A's score should change within a few seconds, without refreshing.
 6. On phone B, tap phone A's player on the **League** screen: you'll see the record and points, but never food or workouts.
 
-### Optional: watch sync with Strava (about 10 minutes)
+### Optional: the Fitness tab and watch sync
 
-Web apps can't read Apple Health or a watch directly, but almost every watch (Apple Watch, Garmin, Fitbit, Samsung, Coros, Polar, Suunto) can send workouts to **Strava**. Locked In can pull them from there. Until you do these steps, the **Watch sync** card stays hidden.
+The **Fitness** tab is your own watch dashboard: calories burned (active, resting, total), active minutes, steps, distance, floors, stand hours, resting heart rate, HRV, blood oxygen, breathing rate, VO2 max, sleep with stages, every workout's pace, heart rate, calories, climb, cadence and power, a week chart, streaks and bests. Each tile shows how today compares with your 7-day average.
 
-**A. Create a Strava app (once, by the admin)**
+**How it feeds the points.** Watch workouts score exactly like logged ones (the day is still worth 115 at most). What changes is effort: instead of you picking Easy/Medium/Hard, it's set from the workout's average heart rate compared with your max heart rate (cardio: hard from 78%, medium from 65%; strength: hard from 72%, medium from 60%). Your max is the highest heart rate seen in your workouts, or set it yourself by tapping it on the Fitness tab. A "How did it feel?" rating on Strava wins if you set one.
+
+**What friends see.** League → **Fitness** shows everyone's daily and weekly **calories burned, active minutes, distance, steps and number of workouts**. That's always on. Heart rate, sleep and everything else on the Fitness tab stay private, and so does food. The fitness board is just for bragging rights: it doesn't change matchups.
+
+A web app can't read a watch directly, so there are three ways in. Use whichever fits each player:
+
+| | Brings in | Works with |
+| --- | --- | --- |
+| **Strava** | Workouts, with every detail | Apple Watch, Garmin, Fitbit, Pixel, Samsung, Coros, Polar, Suunto… |
+| **Fitbit** | All-day stats + sleep, automatically | Fitbit and Pixel Watch |
+| **Apple Health Shortcut** | All-day stats + sleep, when you run it | iPhone + Apple Watch |
+
+Each card on the Fitness tab stays hidden or shows "not set up" until its part below is done.
+
+#### Strava (about 10 minutes, once by the admin)
+
+**A. Create a Strava app**
 
 1. Sign in at https://www.strava.com and go to https://www.strava.com/settings/api.
 2. Fill in the form:
@@ -182,14 +198,46 @@ New Strava apps start with room for only **1 connected athlete** (you). On the S
 
 **D. Connect**
 
-Each player: **Profile → Watch sync → Connect with Strava → Authorize**. Make sure your watch app is set to upload to Strava.
+Each player: **Fitness → Connections → Connect with Strava → Authorize**. Make sure your watch app is set to upload to Strava.
 
 - New workouts come in when you open the app (and every 15 minutes while it's open), or tap **Sync now**.
 - Like anything you log, they only count for today, or yesterday until noon. Workouts that reach Strava later than that aren't added.
 - Gym, CrossFit, HIIT, Pilates and "Workout" count as **strength**; yoga as the **stretch** bonus; walks as the **walk** bonus; everything else (runs, rides, swims, hikes, sports…) as **cardio**. Activities under 5 minutes are skipped.
-- Effort comes from Strava's "How did it feel?" rating if you set one, otherwise **Medium**. Tap the workout on Today to change it.
-- Only type, date, length, title and that rating are used. Maps, GPS, locations and heart rate are stripped by the function before they reach the app. Friends still only see points.
-- **Disconnect** in Profile (or in Strava → Settings → My Apps) removes access. Workouts already added stay; delete them like any log. Deleting your account disconnects Strava too.
+- Saved with each workout, privately: distance, pace or speed, average and max heart rate, calories, climb, cadence and power. **Maps, GPS and locations are stripped** by the function before they reach the app.
+- **Disconnect** on the Fitness tab (or in Strava → Settings → My Apps) removes access. Workouts already added stay; delete them like any log. Deleting your account disconnects Strava too.
+
+#### Fitbit / Pixel Watch (about 10 minutes, once by the admin)
+
+**A. Create a Fitbit app**
+
+1. Go to https://dev.fitbit.com/apps/new and sign in with the Google or Fitbit account you use for your watch.
+2. Fill in the form:
+   - **Application Name:** `Locked In`; **Description:** `Fantasy fitness league with friends`
+   - **Application Website URL**, **Organization Website URL**, **Terms of Service URL**, **Privacy Policy URL:** your Netlify address, e.g. `https://fitness-fantas.netlify.app`
+   - **Organization:** your name
+   - **OAuth 2.0 Application Type:** **Server**
+   - **Redirect URL:** your address + `/fitbit`, e.g. `https://fitness-fantas.netlify.app/fitbit`
+   - **Default Access Type:** **Read Only**
+3. Agree and **Register**. The next page shows an **OAuth 2.0 Client ID** (6 letters and numbers) and a **Client Secret**.
+
+**B. Add two Netlify variables**
+
+| Key | Value | Secret? |
+| --- | ----- | ------- |
+| `VITE_FITBIT_CLIENT_ID` | the OAuth 2.0 Client ID | **No** |
+| `FITBIT_CLIENT_SECRET` | the Client Secret | **Yes**: tick "Contains secret values" |
+
+Then trigger a deploy. Each player taps **Fitness → Connect Fitbit**. Locked In asks only for activity, heart rate, sleep, blood oxygen, breathing rate and cardio fitness: never location, weight or profile. Stats refresh when the app opens and every 20 minutes while it's open.
+
+Google is moving Fitbit's developer API over to its own Google Health API. If Fitbit connect stops working one day, that move is the likely reason.
+
+#### Apple Health Shortcut (no admin setup)
+
+Apple doesn't let websites read Apple Health, so an iPhone **Shortcut** reads today's totals and opens a Locked In link carrying the numbers (in the part of the link after `#`, which never leaves the phone, so no server ever logs it). Locked In saves them to your private stats.
+
+Tap **Fitness → Apple Health → Shortcut setup** for step-by-step instructions and a link template with a **Copy** button. It takes about 10 minutes to build once. After that, one person can share it with the league (in Shortcuts: press and hold it → **Share → Copy iCloud Link**) so nobody else has to build it. In Shortcuts → **Automation**, you can make it run by itself, e.g. every evening at 9 pm.
+
+The Shortcut sends today's numbers only; workouts still come from Strava.
 
 ---
 
@@ -197,8 +245,8 @@ Each player: **Profile → Watch sync → Connect with Strava → Authorize**. M
 
 | Command              | What it checks                                                                 | Needs |
 | -------------------- | ------------------------------------------------------------------------------ | ----- |
-| `npm test`           | Scoring, rest days, weeks, Toronto time and daylight saving, schedule, standings, win chance, invite codes, Strava import rules and the Strava function (GPS stripped, secret never returned) | Node only |
-| `npm run test:rules` | The security rules, on the Firebase emulator: privacy (including another user trying to read your food), max points, locked days, admin powers, invite codes | Java 25 or newer |
+| `npm test`           | Scoring, rest days, weeks, Toronto time and daylight saving, schedule, standings, win chance, invite codes, Strava import rules and heart-rate effort, the Strava and Fitbit functions (GPS stripped, secrets never returned), Apple Health link parsing, fitness totals | Node only |
+| `npm run test:rules` | The security rules, on the Firebase emulator: privacy (including another user trying to read your food), max points, locked days, admin powers, invite codes, watch stats (private daily stats, shared fitness totals with caps, one day at a time) | Java 25 or newer |
 | `npm run test:e2e`   | Two players on two separate browsers, using the real app against the emulators: sign-up, create and join a league, start the season, live score updates, privacy, and Strava connect + sync (with Strava stood in for) | Java 25+, plus Playwright (`npx playwright install chromium`) |
 | `npm run typecheck`  | TypeScript types                                                               | Node only |
 
@@ -228,13 +276,15 @@ users/{uid}                      PRIVATE: only you can read or write it
   foods/{id}                     what you ate
   workouts/{id}                  what you did
   savedMeals/{id}                one-tap meals
-  integrations/strava            your Strava connection (only you can read it)
+  daily/{date}                   watch stats: steps, calories, heart, sleep…
+  integrations/strava, fitbit    your watch connections (only you can read them)
 
 inviteCodes/{CODE}               look up one exact code; can't be listed
 leagues/{leagueId}               members only; can't be listed
   name, admin, members, season start, schedule
   members/{uid}                  SHARED: name, photo, goal type
   scores/{uid}_{monday}          SHARED: points per category per day, rest days
+  fitness/{uid}_{monday}         SHARED: per day calories burned, active minutes, km, steps, workouts
   messages/{id}                  league chat
 ```
 
@@ -242,7 +292,8 @@ Your phone works out your points from your private logs and saves only the point
 
 ### What the security rules enforce (`firestore.rules`)
 
-- Only you can read your food, workouts and targets.
+- Only you can read your food, workouts, targets, watch stats, heart rate and sleep.
+- Shared fitness totals can only be your own, one day at a time, within sane caps, inside their week and never for a future day. (They don't change scores, so a late watch upload may still update an earlier day of the week.)
 - Only league members can read league data. Leagues and invite codes can't be listed or searched.
 - You can only write your own points, one day at a time, never above a category max, never for a future day, and never after noon the next day (Toronto time, daylight saving handled).
 - Rest days are at most 3 and lock when the week starts. Goal changes can only start on a future Monday.

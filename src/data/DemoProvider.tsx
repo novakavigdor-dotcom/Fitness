@@ -4,8 +4,10 @@ import { roundRobin, shuffle } from '../lib/league';
 import { addDays, currentMonday, mondayOf, nextMonday, torontoDate, weekDates } from '../lib/time';
 import { AppContext } from './AppContext';
 import { withPlan } from './plan';
-import type { Actions, AppState, ChatMessage, FoodEntry, Member, ScoreWeekDoc, UserProfile, WorkoutEntry } from './types';
+import type { Actions, AppState, ChatMessage, FitnessWeekDoc, FoodEntry, Member, ScoreWeekDoc, UserProfile, WorkoutEntry } from './types';
 import { useScoreSync } from './useScoreSync';
+import { fitnessDays, useFitnessSync } from './useFitnessSync';
+import { sharedDay, type DailyStats, type SharedDay } from '../lib/fitness';
 
 function rng(seed: number) {
   return () => {
@@ -92,12 +94,109 @@ function buildDemo(): AppState {
       const f = FOODS[Math.floor(r() * FOODS.length)];
       foods.push({ id: `f${n++}`, date, ...f, createdAt: Date.now() - i * 86400000 + k * 3600000 });
     }
-    if (!isToday && r() < 0.8)
-      workouts.push({ id: `w${n++}`, date, type: 'strength', minutes: [45, 60, 75][Math.floor(r() * 3)], effort: r() < 0.6 ? 'hard' : 'medium', muscles: ['Chest', 'Back'], createdAt: Date.now() - i * 86400000 });
-    if (!isToday && r() < 0.6)
-      workouts.push({ id: `w${n++}`, date, type: 'cardio', minutes: 30, effort: 'medium', createdAt: Date.now() - i * 86400000 + 1 });
+    if (!isToday && r() < 0.8) {
+      const minutes = [45, 60, 75][Math.floor(r() * 3)];
+      const avgHr = Math.round(118 + r() * 22);
+      workouts.push({
+        id: `w${n++}`,
+        date,
+        type: 'strength',
+        minutes,
+        effort: avgHr / 188 >= 0.72 ? 'hard' : 'medium',
+        muscles: ['Chest', 'Back'],
+        createdAt: Date.now() - i * 86400000,
+        source: 'strava',
+        extId: String(9000 + n),
+        title: 'Upper body',
+        stats: { sport: 'WeightTraining', avgHr, maxHr: avgHr + 30, calories: Math.round(minutes * (5.5 + r() * 2)) },
+      });
+    }
+    if (r() < 0.6 || isToday) {
+      const km = Math.round((4 + r() * 4) * 100) / 100;
+      const kmh = 10 + r() * 2.5;
+      const avgHr = Math.round(138 + r() * 24);
+      workouts.push({
+        id: `w${n++}`,
+        date,
+        type: 'cardio',
+        minutes: Math.round((km / kmh) * 60),
+        effort: avgHr / 188 >= 0.78 ? 'hard' : 'medium',
+        createdAt: Date.now() - i * 86400000 + 1,
+        source: 'strava',
+        extId: String(9100 + n),
+        title: isToday ? 'Lunch Run' : r() < 0.5 ? 'Morning Run' : 'Evening Run',
+        stats: {
+          sport: 'Run',
+          distanceKm: km,
+          avgKmh: Math.round(kmh * 10) / 10,
+          maxKmh: Math.round((kmh + 3) * 10) / 10,
+          avgHr,
+          maxHr: avgHr + 18,
+          cadence: Math.round(80 + r() * 8),
+          elevM: Math.round(20 + r() * 60),
+          calories: Math.round(km * 68),
+        },
+      });
+    }
     if (r() < 0.7) workouts.push({ id: `w${n++}`, date, type: 'walk', minutes: 30, effort: 'easy', createdAt: Date.now() - i * 86400000 + 2 });
     if (!isToday && r() < 0.4) workouts.push({ id: `w${n++}`, date, type: 'stretch', minutes: 10, effort: 'easy', createdAt: Date.now() - i * 86400000 + 3 });
+  }
+
+  // My all-day watch stats (as if from Apple Health), last 14 days.
+  const daily: DailyStats[] = [];
+  for (let i = 14; i >= 0; i--) {
+    const date = addDays(today, -i);
+    const part = i === 0 ? 0.55 : 1;
+    const sleep = Math.round(360 + r() * 110);
+    const deep = Math.round(sleep * (0.13 + r() * 0.06));
+    const rem = Math.round(sleep * (0.19 + r() * 0.06));
+    daily.push({
+      date,
+      source: 'apple',
+      steps: Math.round((6500 + r() * 7000) * part),
+      activeCal: Math.round((420 + r() * 420) * part),
+      restingCal: Math.round(1750 * part),
+      totalCal: Math.round((2170 + r() * 420) * part),
+      exerciseMin: Math.round((25 + r() * 65) * part),
+      distanceKm: Math.round((4.5 + r() * 6) * part * 100) / 100,
+      floors: Math.round((4 + r() * 14) * part),
+      standHours: Math.round((8 + r() * 5) * part),
+      restingHr: Math.round(54 + r() * 7),
+      hrv: Math.round(38 + r() * 22),
+      spo2: Math.round((96 + r() * 3) * 10) / 10,
+      respRate: Math.round((13.5 + r() * 2.5) * 10) / 10,
+      vo2max: Math.round((45 + r() * 1.2) * 10) / 10,
+      sleepMin: sleep,
+      deepMin: deep,
+      remMin: rem,
+      awakeMin: Math.round(15 + r() * 25),
+      lightMin: sleep - deep - rem,
+    });
+  }
+
+  // Everyone's shared fitness numbers, this week and last.
+  const fitness: FitnessWeekDoc[] = [];
+  for (const p of PLAYERS) {
+    const byWeek = new Map<string, Record<string, SharedDay>>();
+    for (const d of fitnessDays(today)) {
+      let day: SharedDay;
+      if (p.uid === ME) {
+        day = sharedDay(daily.find((x) => x.date === d), workouts.filter((w) => w.date === d));
+      } else {
+        const part = d === today ? 0.55 : 1;
+        const active = p.skill * part;
+        day = {
+          cal: Math.round((250 + r() * 600) * active),
+          min: Math.round((20 + r() * 70) * active),
+          km: Math.round((2 + r() * 9) * active * 100) / 100,
+          steps: Math.round((4000 + r() * 10000) * active),
+          n: r() < active ? (r() < 0.3 ? 2 : 1) : 0,
+        };
+      }
+      const w = mondayOf(d);
+      byWeek.set(w, { ...(byWeek.get(w) ?? {}), [d]: day });
+    }
+    for (const [week, days] of byWeek) fitness.push({ uid: p.uid, week, days });
   }
 
   const dayFraction = (() => {
@@ -150,6 +249,8 @@ function buildDemo(): AppState {
       { id: 's1', name: 'Post-workout shake', cal: 240, protein: 40, carbs: 10, fat: 4, fiber: 1 },
       { id: 's2', name: 'Chicken rice bowl', cal: 720, protein: 52, carbs: 80, fat: 18, fiber: 6 },
     ],
+    daily,
+    fitness,
     synced: true,
     online: true,
   };
@@ -233,6 +334,25 @@ export function DemoProvider({ children, onExit }: { children: ReactNode; onExit
           };
         });
       },
+      async saveDaily(date, source, stats) {
+        set((s) => ({
+          daily: [...s.daily.filter((d) => d.date !== date), { ...(s.daily.find((d) => d.date === date) ?? {}), ...stats, date, source }],
+        }));
+      },
+      setMaxHr(bpm) {
+        set((s) => ({ profile: { ...s.profile!, maxHr: bpm } }));
+      },
+      writeFitnessDay(date, day) {
+        const week = mondayOf(date);
+        set((s) => {
+          const exists = s.fitness.some((x) => x.uid === ME && x.week === week);
+          return {
+            fitness: exists
+              ? s.fitness.map((x) => (x.uid === ME && x.week === week ? { ...x, days: { ...x.days, [date]: day } } : x))
+              : [...s.fitness, { uid: ME, week, days: { [date]: day } }],
+          };
+        });
+      },
       writeDayPoints(date, points, goal, goalFrom) {
         const week = mondayOf(date);
         set((s) => {
@@ -268,6 +388,7 @@ export function DemoProvider({ children, onExit }: { children: ReactNode; onExit
   );
 
   useScoreSync(state, actions);
+  useFitnessSync(state, actions);
 
   return <AppContext.Provider value={{ state, actions }}>{children}</AppContext.Provider>;
 }

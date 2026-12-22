@@ -8,6 +8,7 @@ import { useApp } from '../data/AppContext';
 import { useLeagueView, useNow, type LeagueView } from '../data/derived';
 import { memberGoalFor } from '../data/plan';
 import { formatCode } from '../data/util';
+import { FitnessBoard } from './FitnessBoard';
 import { cycleLength, recordText, type PlayerSummary } from '../lib/league';
 import { addDays, currentMonday, nextMonday, shortDate, torontoDate, weekdayIndex } from '../lib/time';
 
@@ -16,7 +17,7 @@ export function League() {
   const { today } = useNow();
   const lv = useLeagueView(today);
   const nav = useNavigate();
-  const [tab, setTab] = useState<'board' | 'rules'>('board');
+  const [tab, setTab] = useState<'board' | 'fitness' | 'rules'>('board');
   const [player, setPlayer] = useState<string | null>(null);
 
   if (!state.league) return <NoLeague />;
@@ -41,6 +42,9 @@ export function League() {
         <button className={tab === 'board' ? 'on' : ''} onClick={() => setTab('board')}>
           Leaderboard
         </button>
+        <button className={tab === 'fitness' ? 'on' : ''} onClick={() => setTab('fitness')}>
+          Fitness
+        </button>
         <button className={tab === 'rules' ? 'on' : ''} onClick={() => setTab('rules')}>
           Rules
         </button>
@@ -48,6 +52,8 @@ export function League() {
 
       {tab === 'rules' ? (
         <Rules />
+      ) : tab === 'fitness' ? (
+        <FitnessBoard today={today} />
       ) : state.league.status !== 'active' ? (
         <Preseason embedded />
       ) : (

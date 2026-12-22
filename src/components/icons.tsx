@@ -78,6 +78,65 @@ export const IconProfile = (p: P) => (
   </Base>
 );
 
+/** Fitness tab: a watch face with a pulse line. */
+export const IconFitness = (p: P) => (
+  <Base {...p}>
+    <rect x="5" y="5" width="14" height="14" rx="4" />
+    <path d="M9 2h6M9 22h6" />
+    <path d="M7.5 12h2l1.2-2.5 2 5 1.3-2.5h2.5" />
+  </Base>
+);
+export const IconHeart = (p: P) => (
+  <Base {...p}>
+    <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" />
+  </Base>
+);
+export const IconSteps = (p: P) => (
+  <Base {...p}>
+    <path d="M8 3c1.7 0 2.5 1.8 2.5 4S9.6 11 8 11 5.5 9.2 5.5 7 6.3 3 8 3zM6 13.5h4l-.4 2.5a2 2 0 0 1-3.2 0z" />
+    <path d="M16 8c1.7 0 2.5 1.8 2.5 4s-.9 4-2.5 4-2.5-1.8-2.5-4S14.3 8 16 8zM14 18.5h4l-.4 2a2 2 0 0 1-3.2 0z" />
+  </Base>
+);
+export const IconRoute = (p: P) => (
+  <Base {...p}>
+    <circle cx="6" cy="18" r="2" />
+    <circle cx="18" cy="6" r="2" />
+    <path d="M8 18h6a3 3 0 0 0 0-6h-4a3 3 0 0 1 0-6h6" />
+  </Base>
+);
+export const IconLungs = (p: P) => (
+  <Base {...p}>
+    <path d="M12 4v8M12 10c-1 1-2 1.5-3 1.5M12 10c1 1 2 1.5 3 1.5" />
+    <path d="M8.5 7C6 7 4 11 4 15.5 4 18 5 19 6.5 19 8.5 19 9 17 9 15V8.2A1.4 1.4 0 0 0 8.5 7zM15.5 7C18 7 20 11 20 15.5 20 18 19 19 17.5 19 15.5 19 15 17 15 15V8.2c0-.7.3-1.2.5-1.2z" />
+  </Base>
+);
+export const IconStairs = (p: P) => (
+  <Base {...p}>
+    <path d="M4 20h5v-5h5v-5h5V5" />
+  </Base>
+);
+export const IconDrop = (p: P) => (
+  <Base {...p}>
+    <path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z" />
+  </Base>
+);
+export const IconWave = (p: P) => (
+  <Base {...p}>
+    <path d="M3 12h3l2-5 3 10 3-8 2 3h5" />
+  </Base>
+);
+export const IconGauge = (p: P) => (
+  <Base {...p}>
+    <path d="M4 16a8 8 0 1 1 16 0" />
+    <path d="M12 16l4-5" />
+  </Base>
+);
+export const IconTrophy = (p: P) => (
+  <Base {...p}>
+    <path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M9 20h6" />
+  </Base>
+);
+
 export const IconFlame = (p: P) => (
   <Base {...p}>
     <path d="M12 22c4 0 7-3 7-7 0-4-3-6-4-10-2 2-3 4-3 6-1-1-2-2-2-4-3 2-5 5-5 8 0 4 3 7 7 7z" />

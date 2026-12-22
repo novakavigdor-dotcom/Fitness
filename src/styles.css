@@ -614,7 +614,7 @@ textarea {
   max-width: 520px;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   height: var(--nav-h);
 }
 
@@ -1588,4 +1588,253 @@ textarea {
   color: #fc6a2a;
   background: rgba(252, 76, 2, 0.12);
   vertical-align: 2px;
+}
+
+/* ------------------------------------------------------------- fitness */
+.btn-fitbit {
+  background: #00b0b9;
+  color: #04181a;
+  border: 1px solid #00b0b9;
+}
+button.link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--accent-2);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.section-label {
+  margin: 10px 4px -2px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--label);
+}
+.grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.day-strip {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.day-strip button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-height: 56px;
+  justify-content: center;
+  border-radius: 14px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  color: var(--label);
+  font-size: 11px;
+  font-weight: 700;
+}
+.day-strip button b {
+  color: var(--text);
+  font-size: 17px;
+}
+.day-strip button.on {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-2);
+}
+.fit-rings {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.fit-rings-art {
+  position: relative;
+  width: 168px;
+  height: 168px;
+  flex: none;
+}
+.fit-ring-inner {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.fit-points .fit-point {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  background: var(--card-2);
+  border: 1px solid var(--border);
+}
+.fit-stats {
+  gap: 10px;
+}
+.fit-stat {
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--card-2);
+  border: 1px solid var(--border);
+  min-width: 0;
+}
+.fit-stat .label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fit-stat-value {
+  margin-top: 6px;
+  font-size: 22px;
+  font-weight: 800;
+}
+.trend {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--label);
+}
+.trend.up {
+  color: var(--green);
+}
+.trend.down {
+  color: #ff9a6a;
+}
+.sleep-bar {
+  display: flex;
+  height: 12px;
+  border-radius: 6px;
+  overflow: hidden;
+  margin: 12px 0 10px;
+  background: var(--card-2);
+}
+.sleep-bar span {
+  height: 100%;
+}
+.sleep-legend .dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  margin-bottom: 2px;
+}
+.fit-workout {
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--card-2);
+  border: 1px solid var(--border);
+}
+.fit-cells {
+  margin-top: 12px;
+  row-gap: 10px;
+}
+.fit-workout .strava-link {
+  display: inline-block;
+  margin-top: 10px;
+}
+.week-bars {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 8px;
+  align-items: end;
+}
+.week-bars > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.bar-col {
+  height: 96px;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.bar-col span {
+  width: 70%;
+  max-width: 26px;
+  border-radius: 6px 6px 3px 3px;
+  background: linear-gradient(180deg, #ff8a6a, #ff5a3a);
+  transition: height 0.6s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+.week-bars .today .label {
+  color: var(--text);
+}
+.guide ol {
+  margin: 0;
+  padding-left: 20px;
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.guide li + li {
+  margin-top: 8px;
+}
+.guide ul {
+  padding-left: 18px;
+  margin: 6px 0 0;
+}
+.guide code {
+  background: var(--card-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0 4px;
+  font-size: 12px;
+}
+@media (max-width: 370px) {
+  .fit-rings {
+    flex-direction: column;
+  }
+}
+
+.chip-scroll {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.chip-scroll::-webkit-scrollbar {
+  display: none;
+}
+.chip-scroll .segmented {
+  min-width: 420px;
+}
+.fit-board-bar {
+  height: 6px;
+  margin-top: 6px;
+  border-radius: 3px;
+  background: var(--card-2);
+  overflow: hidden;
+}
+.fit-board-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #ff8a6a, #ff5a3a);
+  transition: width 0.6s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+.fit-day-table > div {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 1fr 0.8fr 1.1fr;
+  gap: 6px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+}
+.fit-day-table > div > span:not(:first-child) {
+  text-align: right;
+}
+.fit-day-table .head {
+  color: var(--label);
+  font-size: 12px;
+  font-weight: 700;
+}
+.fit-day-table .future {
+  opacity: 0.35;
 }

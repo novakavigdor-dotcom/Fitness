@@ -4,6 +4,11 @@ import {
   SEEN_LIMIT,
   activityDate,
   effortFromExertion,
+  effortFromHeartRate,
+  highestHr,
+  importEffort,
+  referenceMaxHr,
+  statsFor,
   fetchAfter,
   mergeSeen,
   needsRefresh,
@@ -67,6 +72,7 @@ describe('toWorkout', () => {
       effort: 'hard',
       title: 'Morning Run',
       source: 'strava',
+      stats: { sport: 'Run' },
     });
   });
   it('uses the local date, not UTC, for a late-evening workout', () => {
@@ -138,5 +144,59 @@ describe('fetchAfter / needsRefresh', () => {
     expect(needsRefresh(now / 1000 - 10, now)).toBe(true);
     expect(needsRefresh(now / 1000 + 60, now)).toBe(true);
     expect(needsRefresh(now / 1000 + 3600, now)).toBe(false);
+  });
+});
+
+describe('heart-rate effort', () => {
+  it('uses the share of max heart rate, with lower cut-offs for lifting', () => {
+    expect(effortFromHeartRate(110, 190, 'cardio')).toBe('easy'); // 58%
+    expect(effortFromHeartRate(135, 190, 'cardio')).toBe('medium'); // 71%
+    expect(effortFromHeartRate(160, 190, 'cardio')).toBe('hard'); // 84%
+    expect(effortFromHeartRate(110, 190, 'strength')).toBe('easy'); // 58%
+    expect(effortFromHeartRate(125, 190, 'strength')).toBe('medium'); // 66%
+    expect(effortFromHeartRate(140, 190, 'strength')).toBe('hard'); // 74%
+  });
+  it('gives no answer without heart rate', () => {
+    expect(effortFromHeartRate(undefined, 190, 'cardio')).toBeNull();
+    expect(effortFromHeartRate(0, 190, 'cardio')).toBeNull();
+    expect(effortFromHeartRate(150, 0, 'cardio')).toBeNull();
+  });
+  it('prefers the rating the player gave on Strava, then heart rate, then medium', () => {
+    expect(importEffort({ perceived_exertion: 2, average_heartrate: 170 }, 'cardio', 190)).toBe('easy');
+    expect(importEffort({ average_heartrate: 170 }, 'cardio', 190)).toBe('hard');
+    expect(importEffort({}, 'cardio', 190)).toBe('medium');
+  });
+  it('chooses a sensible reference max heart rate', () => {
+    expect(referenceMaxHr(185, 200)).toBe(185);
+    expect(referenceMaxHr(undefined, 192)).toBe(192);
+    expect(referenceMaxHr(undefined, 150)).toBe(170); // never went hard yet
+    expect(referenceMaxHr(undefined, undefined)).toBe(170);
+    expect(referenceMaxHr(90, 180)).toBe(180); // silly input ignored
+    expect(highestHr([{ max_heartrate: 150 }, { max_heartrate: 188.4 }, { max_heartrate: 400 }], 160)).toBe(188);
+  });
+  it('a hard run by heart rate imports as hard', () => {
+    expect(toWorkout(act({ average_heartrate: 165, max_heartrate: 182 }), 190)!.effort).toBe('hard');
+  });
+});
+
+describe('statsFor', () => {
+  it('converts units and keeps only real numbers', () => {
+    expect(
+      statsFor(
+        act({
+          distance: 10234,
+          total_elevation_gain: 85.4,
+          average_speed: 3.2,
+          max_speed: 5.1,
+          average_heartrate: 152.6,
+          max_heartrate: 181,
+          average_cadence: 84.2,
+          calories: 702.3,
+        }),
+      ),
+    ).toEqual({ sport: 'Run', distanceKm: 10.23, elevM: 85, avgKmh: 11.5, maxKmh: 18.4, avgHr: 153, maxHr: 181, cadence: 84, calories: 702 });
+  });
+  it('drops zeros, nonsense and missing values', () => {
+    expect(statsFor(act({ distance: 0, average_heartrate: -1, average_watts: 99999, calories: NaN }))).toEqual({ sport: 'Run' });
   });
 });

@@ -8,14 +8,34 @@
  *   activities   { accessToken, after } -> recent activities, trimmed
  *   deauthorize  { accessToken }   -> disconnects the app from the player's Strava
  *
- * Activities are trimmed to the few fields the app scores. Maps, GPS points,
- * locations, heart rate and everything else never leave this function.
+ *   details      { accessToken, ids } -> calories for up to 10 activities
+ *
+ * Activities are trimmed to workout numbers (time, distance, pace, heart rate,
+ * cadence, power, calories). Maps, GPS points and locations never leave this
+ * function.
  */
 
 declare const process: { env: Record<string, string | undefined> };
 
 const STRAVA = 'https://www.strava.com';
-const KEEP = ['id', 'name', 'sport_type', 'start_date_local', 'moving_time', 'elapsed_time', 'perceived_exertion'] as const;
+// Workout numbers only. Never maps, GPS points, start/end locations or the athlete's profile.
+const KEEP = [
+  'id',
+  'name',
+  'sport_type',
+  'start_date_local',
+  'moving_time',
+  'elapsed_time',
+  'perceived_exertion',
+  'distance',
+  'total_elevation_gain',
+  'average_speed',
+  'max_speed',
+  'average_heartrate',
+  'max_heartrate',
+  'average_cadence',
+  'average_watts',
+] as const;
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -110,6 +130,23 @@ export default async function handler(req: Request): Promise<Response> {
           return o;
         });
         return json({ activities: trimmed });
+      }
+
+      case 'details': {
+        const ids = Array.isArray(body.ids) ? body.ids : [];
+        if (!isToken(body.accessToken) || ids.length === 0 || ids.length > 10 || !ids.every((i) => Number.isSafeInteger(i) && (i as number) > 0)) {
+          return json({ error: 'bad_request' }, 400);
+        }
+        const out = await Promise.all(
+          (ids as number[]).map(async (id) => {
+            const r = await fetch(`${STRAVA}/api/v3/activities/${id}`, { headers: { authorization: `Bearer ${body.accessToken}` } });
+            if (!r.ok) return { id, status: r.status };
+            const a = (await r.json()) as { calories?: number };
+            return { id, calories: typeof a.calories === 'number' ? a.calories : null };
+          }),
+        );
+        if (out.some((o) => 'status' in o && o.status === 401)) return json({ error: 'unauthorized' }, 401);
+        return json({ details: out.filter((o) => !('status' in o)) });
       }
 
       case 'deauthorize': {

@@ -35,7 +35,9 @@ import { AppContext } from './AppContext';
 import { getFirebase } from './firebase';
 import { LOG_WINDOW_DAYS } from './derived';
 import { memberGoalFor, planFor, withPlan } from './plan';
-import type { Actions, AppState, ChatMessage, FoodEntry, League, Member, ScoreWeekDoc, UserProfile, WorkoutEntry } from './types';
+import type { Actions, AppState, ChatMessage, FitnessWeekDoc, FoodEntry, League, Member, ScoreWeekDoc, UserProfile, WorkoutEntry } from './types';
+import type { DailyStats } from '../lib/fitness';
+import { useFitnessSync } from './useFitnessSync';
 import { useScoreSync } from './useScoreSync';
 import { newInviteCode } from './util';
 
@@ -52,6 +54,8 @@ const initial: AppState = {
   foods: [],
   workouts: [],
   savedMeals: [],
+  daily: [],
+  fitness: [],
   synced: false,
   online: typeof navigator === 'undefined' ? true : navigator.onLine,
 };
@@ -142,6 +146,9 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
           markSynced('workouts', snap.metadata.fromCache);
         },
       ),
+      onSnapshot(query(collection(db, 'users', uid, 'daily'), where('date', '>=', since)), (snap) => {
+        patch({ daily: snap.docs.map((d) => d.data() as DailyStats) });
+      }),
       onSnapshot(collection(db, 'users', uid, 'savedMeals'), (snap) => {
         patch({ savedMeals: snap.docs.map((d) => ({ id: d.id, ...(d.data() as DocumentData) })) as AppState['savedMeals'] });
       }),
@@ -152,7 +159,7 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
   // ---------------------------------------------------- league data
   useEffect(() => {
     if (!uid || !leagueId) {
-      patch({ league: null, members: [], scores: [], messages: [] });
+      patch({ league: null, members: [], scores: [], messages: [], fitness: [] });
       return;
     }
     // Right after creating or joining, listeners can reach the server before the
@@ -203,6 +210,17 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
           markSynced('scores', snap.metadata.fromCache);
         },
         lost,
+      ),
+      onSnapshot(
+        query(collection(db, 'leagues', leagueId, 'fitness'), where('week', '>=', addDays(currentMonday(), -7))),
+        (snap) =>
+          patch({
+            fitness: snap.docs.map((d) => {
+              const x = d.data() as FitnessWeekDoc;
+              return { uid: x.uid, week: x.week, days: x.days ?? {} };
+            }),
+          }),
+        () => undefined,
       ),
       onSnapshot(
         query(collection(db, 'leagues', leagueId, 'messages'), orderBy('createdAt', 'desc'), limit(100)),
@@ -396,6 +414,27 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
         );
       },
 
+      async saveDaily(date, source, stats) {
+        await setDoc(doc(db, 'users', me(), 'daily', date), { ...clean(stats), date, source, updatedAt: Date.now() }, { merge: true });
+      },
+
+      setMaxHr(bpm) {
+        swallow(setDoc(userRef(), { maxHr: bpm && bpm >= 120 && bpm <= 230 ? Math.round(bpm) : null }, { merge: true }));
+      },
+
+      writeFitnessDay(date, day) {
+        const l = lid();
+        if (!l) return;
+        const week = mondayOf(date);
+        swallow(
+          setDoc(
+            doc(db, 'leagues', l, 'fitness', `${me()}_${week}`),
+            { uid: me(), week, lastDate: date, days: { [date]: day }, updatedAt: Date.now() },
+            { merge: true },
+          ),
+        );
+      },
+
       writeDayPoints(date, points, goal, goalFrom) {
         const l = lid();
         if (!l) return;
@@ -444,6 +483,7 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
           foods: await all('foods'),
           workouts: await all('workouts'),
           savedMeals: await all('savedMeals'),
+          dailyStats: await all('daily'),
           // The Strava connection, without its private access tokens.
           watchSync: (await all('integrations')).map((c) => {
             const { accessToken: _a, refreshToken: _r, ...rest } = c as Record<string, unknown>;
@@ -462,8 +502,15 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
         const u = user.uid;
         const s = stateRef.current;
         // 1. Leave the league. Past points stay (as numbers only) so friends' records don't change.
+        //    Shared fitness numbers are removed.
         if (s.league) {
           const l = s.league;
+          try {
+            const mine = await getDocs(query(collection(db, 'leagues', l.id, 'fitness'), where('uid', '==', u)));
+            await Promise.all(mine.docs.map((d) => deleteDoc(d.ref)));
+          } catch {
+            /* best effort */
+          }
           const others = l.memberUids.filter((x) => x !== u);
           const b = writeBatch(db);
           if (l.status === 'setup') b.delete(doc(db, 'leagues', l.id, 'members', u));
@@ -488,7 +535,20 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
         } catch {
           /* The player can also remove the app in Strava's settings. */
         }
-        for (const name of ['foods', 'workouts', 'savedMeals', 'integrations']) {
+        try {
+          const fitbit = await getDoc(doc(db, 'users', u, 'integrations', 'fitbit'));
+          const token = fitbit.exists() ? (fitbit.data().refreshToken as string) : '';
+          if (token) {
+            await fetch('/.netlify/functions/fitbit', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ action: 'revoke', token }),
+            });
+          }
+        } catch {
+          /* The player can also remove the app in Fitbit's settings. */
+        }
+        for (const name of ['foods', 'workouts', 'savedMeals', 'daily', 'integrations']) {
           const snap = await getDocs(collection(db, 'users', u, name));
           for (let i = 0; i < snap.docs.length; i += 400) {
             const b = writeBatch(db);
@@ -516,6 +576,7 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
   }, [auth, db]);
 
   useScoreSync(state, actions);
+  useFitnessSync(state, actions);
 
   return <AppContext.Provider value={{ state, actions }}>{children}</AppContext.Provider>;
 }

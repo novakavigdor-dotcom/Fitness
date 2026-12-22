@@ -71,7 +71,16 @@ describe('strava function', () => {
     expect(sent.get('grant_type')).toBe('authorization_code');
   });
 
-  it('strips maps, GPS and heart rate from activities', async () => {
+  it('returns calories from activity details and refuses odd id lists', async () => {
+    fetchMock.mockImplementation(async (url: string) => ok({ id: Number(url.split('/').pop()), calories: 612.5, map: { polyline: 'x' }, start_latlng: [1, 2] }));
+    const r = await call({ action: 'details', accessToken: 'acc', ids: [11, 12] });
+    expect(await r.json()).toEqual({ details: [{ id: 11, calories: 612.5 }, { id: 12, calories: 612.5 }] });
+    expect((await call({ action: 'details', accessToken: 'acc', ids: [] })).status).toBe(400);
+    expect((await call({ action: 'details', accessToken: 'acc', ids: Array.from({ length: 11 }, (_, i) => i + 1) })).status).toBe(400);
+    expect((await call({ action: 'details', accessToken: 'acc', ids: ['../athlete'] })).status).toBe(400);
+  });
+
+  it('strips maps, GPS and locations from activities but keeps workout numbers', async () => {
     fetchMock.mockResolvedValue(
       ok([
         {
@@ -85,14 +94,25 @@ describe('strava function', () => {
           end_latlng: [43.7, -79.4],
           map: { summary_polyline: 'abc' },
           average_heartrate: 150,
+          distance: 5000,
           location_city: 'Toronto',
+          athlete: { id: 7 },
         },
       ]),
     );
     const r = await call({ action: 'activities', accessToken: 'acc', after: 1000 });
     const body = await r.json();
     expect(body.activities).toEqual([
-      { id: 1, name: 'Run', sport_type: 'Run', start_date_local: '2026-12-21T07:00:00Z', moving_time: 1800, elapsed_time: 1900 },
+      {
+        id: 1,
+        name: 'Run',
+        sport_type: 'Run',
+        start_date_local: '2026-12-21T07:00:00Z',
+        moving_time: 1800,
+        elapsed_time: 1900,
+        average_heartrate: 150,
+        distance: 5000,
+      },
     ]);
     expect(fetchMock.mock.calls[0][0]).toBe('https://www.strava.com/api/v3/athlete/activities?after=1000&per_page=60');
     expect(fetchMock.mock.calls[0][1].headers.authorization).toBe('Bearer acc');

@@ -66,7 +66,7 @@ export function captureStravaCallback(): void {
   } catch {
     /* private mode: nothing to do */
   }
-  window.history.replaceState(null, '', '/profile');
+  window.history.replaceState(null, '', '/fitness#sources');
 }
 
 /** Calls the Netlify function. Throws an Error whose message is a StravaError. */

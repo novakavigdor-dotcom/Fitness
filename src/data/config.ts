@@ -24,3 +24,7 @@ export const missingFirebaseKeys = (
 /** Strava's public app id. Without it the watch-sync card stays hidden. */
 export const stravaClientId = (import.meta.env.VITE_STRAVA_CLIENT_ID as string | undefined)?.trim() || '';
 export const stravaConfigured = /^\d+$/.test(stravaClientId);
+
+/** Fitbit's public app id. Without it the Fitbit card stays hidden. */
+export const fitbitClientId = (import.meta.env.VITE_FITBIT_CLIENT_ID as string | undefined)?.trim() || '';
+export const fitbitConfigured = /^[A-Z0-9]{4,12}$/i.test(fitbitClientId);

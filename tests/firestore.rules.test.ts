@@ -187,6 +187,90 @@ describe('watch sync (Strava)', () => {
   });
 });
 
+describe('fitness (watch stats)', () => {
+  const day = (p: Record<string, number> = {}) => ({ cal: 500, min: 45, km: 5.2, steps: 9000, n: 1, ...p });
+  const fit = (uid: string, week: string, date: string, d = day()) => ({ uid, week, days: { [date]: d }, lastDate: date, updatedAt: 1 });
+  const fref = (fs: Firestore, uid: string, week: string) => doc(fs, 'leagues', LID, 'fitness', `${uid}_${week}`);
+  const daily = { date: TODAY, source: 'apple', steps: 9000, activeCal: 500, restingHr: 58, hrv: 45, sleepMin: 420, updatedAt: 1 };
+
+  it('a player can save and read their own daily stats, and nobody else can', async () => {
+    const alice = db('alice');
+    await assertSucceeds(setDoc(doc(alice, 'users', 'alice', 'daily', TODAY), daily));
+    await assertSucceeds(getDoc(doc(alice, 'users', 'alice', 'daily', TODAY)));
+    const bob = db('bob');
+    await assertFails(getDoc(doc(bob, 'users', 'alice', 'daily', TODAY)));
+    await assertFails(getDocs(collection(bob, 'users', 'alice', 'daily')));
+    await assertFails(setDoc(doc(bob, 'users', 'alice', 'daily', TODAY), daily));
+  });
+
+  it('daily stats cannot hold weight, birthday or location, or impossible numbers', async () => {
+    const alice = db('alice');
+    await assertFails(setDoc(doc(alice, 'users', 'alice', 'daily', TODAY), { ...daily, weight: 80 }));
+    await assertFails(setDoc(doc(alice, 'users', 'alice', 'daily', TODAY), { ...daily, lat: 43.6 }));
+    await assertFails(setDoc(doc(alice, 'users', 'alice', 'daily', TODAY), { ...daily, birthday: '1990-01-01' }));
+    await assertFails(setDoc(doc(alice, 'users', 'alice', 'daily', TODAY), { ...daily, steps: 999999 }));
+    await assertFails(setDoc(doc(alice, 'users', 'alice', 'daily', TODAY), { ...daily, date: addDays(TODAY, -1) }));
+    await assertFails(setDoc(doc(alice, 'users', 'alice', 'daily', TODAY), { ...daily, source: 'garmin' }));
+  });
+
+  it('workout numbers from the watch are allowed, maps and GPS are not', async () => {
+    const alice = db('alice');
+    const w = { date: TODAY, type: 'cardio', minutes: 30, effort: 'hard', createdAt: 1, source: 'strava', extId: '1', title: 'Run' };
+    await assertSucceeds(
+      setDoc(doc(alice, 'users', 'alice', 'workouts', 'w1'), { ...w, stats: { sport: 'Run', distanceKm: 5, avgHr: 150, maxHr: 180, calories: 350, avgKmh: 10 } }),
+    );
+    await assertFails(setDoc(doc(alice, 'users', 'alice', 'workouts', 'w2'), { ...w, stats: { polyline: 'abc' } }));
+    await assertFails(setDoc(doc(alice, 'users', 'alice', 'workouts', 'w3'), { ...w, stats: { startLat: 43.6 } }));
+    await assertFails(setDoc(doc(alice, 'users', 'alice', 'workouts', 'w4'), { ...w, stats: { calories: 99999 } }));
+  });
+
+  it('a Fitbit connection is private to its owner', async () => {
+    const alice = db('alice');
+    await assertSucceeds(setDoc(doc(alice, 'users', 'alice', 'integrations', 'fitbit'), { accessToken: 'a', refreshToken: 'r', expiresAt: 1 }));
+    await assertFails(getDoc(doc(db('bob'), 'users', 'alice', 'integrations', 'fitbit')));
+  });
+
+  it("league members can read each other's shared daily fitness", async () => {
+    await assertSucceeds(setDoc(fref(db('alice'), 'alice', MONDAY), fit('alice', MONDAY, TODAY)));
+    await assertSucceeds(getDoc(fref(db('bob'), 'alice', MONDAY)));
+    await assertSucceeds(getDocs(collection(db('bob'), 'leagues', LID, 'fitness')));
+  });
+
+  it("outsiders can't read shared fitness, and nobody can write someone else's", async () => {
+    await assertSucceeds(setDoc(fref(db('alice'), 'alice', MONDAY), fit('alice', MONDAY, TODAY)));
+    await assertFails(getDoc(fref(db('carol'), 'alice', MONDAY)));
+    await assertFails(getDoc(fref(anon(), 'alice', MONDAY)));
+    await assertFails(setDoc(fref(db('bob'), 'alice', MONDAY), fit('alice', MONDAY, TODAY)));
+    await assertFails(setDoc(fref(db('bob'), 'alice', MONDAY), fit('bob', MONDAY, TODAY)));
+    await assertFails(setDoc(fref(db('carol'), 'carol', MONDAY), fit('carol', MONDAY, TODAY)));
+  });
+
+  it('shared fitness holds only the five numbers, within limits, never heart rate or sleep', async () => {
+    const alice = db('alice');
+    await assertFails(setDoc(fref(alice, 'alice', MONDAY), fit('alice', MONDAY, TODAY, day({ restingHr: 55 }))));
+    await assertFails(setDoc(fref(alice, 'alice', MONDAY), fit('alice', MONDAY, TODAY, day({ sleepMin: 400 }))));
+    await assertFails(setDoc(fref(alice, 'alice', MONDAY), fit('alice', MONDAY, TODAY, day({ steps: 300000 }))));
+    await assertFails(setDoc(fref(alice, 'alice', MONDAY), fit('alice', MONDAY, TODAY, day({ cal: -5 }))));
+    await assertFails(setDoc(fref(alice, 'alice', MONDAY), { ...fit('alice', MONDAY, TODAY), heartRate: 60 }));
+  });
+
+  it('shared fitness is written one day at a time, never for a future day or another week', async () => {
+    const alice = db('alice');
+    await assertFails(setDoc(fref(alice, 'alice', MONDAY), fit('alice', MONDAY, addDays(TODAY, 1))));
+    await assertFails(setDoc(fref(alice, 'alice', NEXT_MONDAY), fit('alice', NEXT_MONDAY, TODAY)));
+    await assertSucceeds(setDoc(fref(alice, 'alice', MONDAY), fit('alice', MONDAY, TODAY)));
+    // two days in one write is refused
+    await assertFails(
+      setDoc(fref(alice, 'alice', MONDAY), {
+        uid: 'alice',
+        week: MONDAY,
+        days: { [TODAY]: day({ cal: 1 }), [MONDAY === TODAY ? addDays(TODAY, 1) : MONDAY]: day({ cal: 2 }) },
+        lastDate: TODAY,
+      }),
+    );
+  });
+});
+
 describe('invite codes and leagues', () => {
   it('a code can be looked up but codes and leagues cannot be listed', async () => {
     const carol = db('carol');

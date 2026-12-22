@@ -1,11 +1,13 @@
 import { lazy, Suspense, useCallback, useState } from 'react';
 import { BrowserRouter, NavLink, Navigate, Route, Routes } from 'react-router-dom';
 import { BannerProvider } from './components/Banner';
-import { IconLeague, IconMatchup, IconProfile, IconToday, Logo } from './components/icons';
+import { IconFitness, IconLeague, IconMatchup, IconProfile, IconToday, Logo } from './components/icons';
 import { useApp } from './data/AppContext';
 import { DemoProvider } from './data/DemoProvider';
-import { firebaseConfigured, stravaConfigured } from './data/config';
+import { firebaseConfigured, fitbitConfigured, stravaConfigured } from './data/config';
 import { captureStravaCallback } from './data/stravaCtx';
+import { captureFitnessReturns } from './data/fitbitCtx';
+import { AppleHealthImport } from './data/AppleHealthImport';
 import { LeagueStep, Onboarding } from './screens/Onboarding';
 import { SignIn } from './screens/SignIn';
 import { Today } from './screens/Today';
@@ -17,6 +19,8 @@ const League = lazy(() => import('./screens/League').then((m) => ({ default: m.L
 const Profile = lazy(() => import('./screens/Profile').then((m) => ({ default: m.Profile })));
 const Chat = lazy(() => import('./screens/Chat').then((m) => ({ default: m.Chat })));
 const StravaProvider = lazy(() => import('./data/StravaProvider').then((m) => ({ default: m.StravaProvider })));
+const FitbitProvider = lazy(() => import('./data/FitbitProvider').then((m) => ({ default: m.FitbitProvider })));
+const Fitness = lazy(() => import('./screens/Fitness').then((m) => ({ default: m.Fitness })));
 
 export function Splash() {
   return (
@@ -31,6 +35,7 @@ const DEMO_KEY = 'lockedin-demo';
 export default function App() {
   const [demo, setDemo] = useState(() => {
     captureStravaCallback();
+    captureFitnessReturns();
     if (new URLSearchParams(window.location.search).has('demo')) sessionStorage.setItem(DEMO_KEY, '1');
     return sessionStorage.getItem(DEMO_KEY) === '1';
   });
@@ -95,6 +100,7 @@ function Shell({ onDemo }: { onDemo: () => void }) {
               <Route path="/" element={<Today />} />
               <Route path="/matchup" element={<Matchup />} />
               <Route path="/league" element={<League />} />
+              <Route path="/fitness" element={<Fitness />} />
               <Route path="/profile" element={<Profile />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
@@ -104,7 +110,15 @@ function Shell({ onDemo }: { onDemo: () => void }) {
       />
     </Routes>
   );
-  return state.mode === 'firebase' && stravaConfigured ? <StravaProvider>{screens}</StravaProvider> : screens;
+  let body = (
+    <>
+      <AppleHealthImport />
+      {screens}
+    </>
+  );
+  if (state.mode === 'firebase' && fitbitConfigured) body = <FitbitProvider>{body}</FitbitProvider>;
+  if (state.mode === 'firebase' && stravaConfigured) body = <StravaProvider>{body}</StravaProvider>;
+  return body;
 }
 
 function BottomNav() {
@@ -112,6 +126,7 @@ function BottomNav() {
     { to: '/', label: 'Today', Icon: IconToday },
     { to: '/matchup', label: 'Matchup', Icon: IconMatchup },
     { to: '/league', label: 'League', Icon: IconLeague },
+    { to: '/fitness', label: 'Fitness', Icon: IconFitness },
     { to: '/profile', label: 'Profile', Icon: IconProfile },
   ];
   return (

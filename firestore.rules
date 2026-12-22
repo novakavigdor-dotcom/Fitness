@@ -100,11 +100,22 @@ service cloud.firestore {
       }
 
       match /workouts/{id} {
+        // Workout numbers from the watch (no maps, GPS or locations).
+        function validStats(st) {
+          return st is map
+            && st.keys().hasOnly(['sport', 'distanceKm', 'elevM', 'avgKmh', 'maxKmh', 'avgHr', 'maxHr', 'cadence', 'watts', 'calories'])
+            && st.get('sport', '') is string && st.get('sport', '').size() <= 40
+            && st.get('calories', 0) is number && st.get('calories', 0) >= 0 && st.get('calories', 0) <= 20000
+            && st.get('distanceKm', 0) is number && st.get('distanceKm', 0) >= 0 && st.get('distanceKm', 0) <= 2000
+            && st.get('avgHr', 0) is number && st.get('avgHr', 0) <= 250
+            && st.get('maxHr', 0) is number && st.get('maxHr', 0) <= 250;
+        }
         function validWorkout(w) {
-          return w.keys().hasOnly(['date', 'type', 'minutes', 'effort', 'muscles', 'createdAt', 'source', 'extId', 'title'])
+          return w.keys().hasOnly(['date', 'type', 'minutes', 'effort', 'muscles', 'createdAt', 'source', 'extId', 'title', 'stats'])
             && w.get('source', 'manual') in ['manual', 'strava']
             && w.get('extId', '') is string && w.get('extId', '').size() <= 30
             && w.get('title', '') is string && w.get('title', '').size() <= 80
+            && validStats(w.get('stats', {}))
             && w.type in ['strength', 'cardio', 'walk', 'stretch', 'sauna', 'cold']
             && w.minutes is number && w.minutes >= 0 && w.minutes <= 1440
             && w.effort in ['easy', 'medium', 'hard']
@@ -121,11 +132,26 @@ service cloud.firestore {
         allow read, write: if owner();
       }
 
-      // Watch sync. Only the owner can ever read their Strava connection.
+      // All-day stats from Apple Health or Fitbit. Private: only the owner.
+      // Never weight, birthday or location (there are no fields for them).
+      match /daily/{date} {
+        allow read, delete: if owner();
+        allow create, update: if owner()
+          && isDateStr(date)
+          && request.resource.data.date == date
+          && request.resource.data.source in ['apple', 'fitbit']
+          && request.resource.data.keys().hasOnly(['date', 'source', 'steps', 'activeCal', 'restingCal', 'totalCal',
+               'exerciseMin', 'distanceKm', 'floors', 'standHours', 'restingHr', 'hrv', 'spo2', 'respRate', 'vo2max',
+               'sleepMin', 'deepMin', 'remMin', 'lightMin', 'awakeMin', 'updatedAt'])
+          && request.resource.data.get('steps', 0) is number && request.resource.data.get('steps', 0) <= 200000
+          && request.resource.data.get('activeCal', 0) is number && request.resource.data.get('activeCal', 0) <= 20000;
+      }
+
+      // Watch sync. Only the owner can ever read their Strava or Fitbit connection.
       match /integrations/{name} {
         allow read, delete: if owner();
-        allow create, update: if owner() && name == 'strava'
-          && request.resource.data.keys().hasOnly(['athleteId', 'athleteName', 'accessToken', 'refreshToken', 'expiresAt', 'seen', 'lastSync', 'connectedAt', 'lastError'])
+        allow create, update: if owner() && name in ['strava', 'fitbit']
+          && request.resource.data.keys().hasOnly(['athleteId', 'athleteName', 'accessToken', 'refreshToken', 'expiresAt', 'seen', 'lastSync', 'connectedAt', 'lastError', 'maxHrSeen'])
           && request.resource.data.get('seen', []) is list
           && request.resource.data.get('seen', []).size() <= 200;
       }
@@ -269,6 +295,40 @@ service cloud.firestore {
                 || (inWeek(last, d.week) && editable(last) && validDay(d.days[last], m)));
         }
         allow create, update: if isMember(lid) && scoreOk();
+      }
+
+      // --------------------------------------------------- shared fitness
+      // Each player's daily fitness numbers (calories burned, active minutes,
+      // distance, steps, workouts). Members can read them; only the player
+      // can write their own, one day at a time. No heart rate, no sleep.
+      match /fitness/{docId} {
+        allow read: if isMember(lid);
+        allow delete: if signedIn() && resource.data.uid == me();
+
+        function fitDay(x) {
+          return x is map && x.keys().hasOnly(['cal', 'min', 'km', 'steps', 'n'])
+            && x.cal is number && x.cal >= 0 && x.cal <= 20000
+            && x.min is number && x.min >= 0 && x.min <= 1440
+            && x.km is number && x.km >= 0 && x.km <= 500
+            && x.steps is number && x.steps >= 0 && x.steps <= 200000
+            && x.n is number && x.n >= 0 && x.n <= 50;
+        }
+        function fitnessOk() {
+          let d = request.resource.data;
+          let isNew = resource == null;
+          let last = d.get('lastDate', '');
+          let dayKeys = isNew ? d.days.keys().toSet() : d.days.diff(resource.data.days).affectedKeys();
+          return docId == me() + '_' + d.week
+            && d.uid == me()
+            && d.keys().hasOnly(['uid', 'week', 'days', 'lastDate', 'updatedAt'])
+            && isMonday(d.week)
+            && (isNew || (d.week == resource.data.week && d.uid == resource.data.uid))
+            && d.days is map
+            && dayKeys.hasOnly([last])
+            && (dayKeys.size() == 0
+                || (inWeek(last, d.week) && request.time >= dayStart(last) && fitDay(d.days[last])));
+        }
+        allow create, update: if isMember(lid) && fitnessOk();
       }
 
       // ------------------------------------------------------------- chat

@@ -1,5 +1,7 @@
 import type { DayPoints, Effort, Goal, Targets, WorkoutType } from '../scoring/scoring';
 import type { Schedule } from '../lib/league';
+import type { DailyStats, SharedDay, StatKey } from '../lib/fitness';
+import type { WorkoutStats } from '../lib/strava';
 
 /** A goal + targets that apply from a Monday on. */
 export interface PlanEntry {
@@ -21,6 +23,8 @@ export interface UserProfile {
   plans: PlanEntry[];
   leagueId: string | null;
   macroTargets?: MacroTargets;
+  /** Optional: the player's max heart rate, for setting workout effort. */
+  maxHr?: number | null;
 }
 
 export interface FoodEntry {
@@ -49,6 +53,8 @@ export interface WorkoutEntry {
   extId?: string;
   /** Activity name from Strava. */
   title?: string;
+  /** Numbers from the watch (distance, heart rate, calories…). */
+  stats?: WorkoutStats;
 }
 
 export interface SavedMeal {
@@ -92,6 +98,13 @@ export interface ScoreWeekDoc {
   restDays: number[];
 }
 
+/** SHARED: leagues/{id}/fitness/{uid}_{monday}. Daily fitness numbers, no heart rate or sleep. */
+export interface FitnessWeekDoc {
+  uid: string;
+  week: string;
+  days: Record<string, SharedDay>;
+}
+
 export interface ChatMessage {
   id: string;
   uid: string;
@@ -121,6 +134,10 @@ export interface AppState {
   foods: FoodEntry[];
   workouts: WorkoutEntry[];
   savedMeals: SavedMeal[];
+  /** PRIVATE all-day stats (last two weeks). */
+  daily: DailyStats[];
+  /** SHARED fitness numbers for the league (this week and last). */
+  fitness: FitnessWeekDoc[];
   /** Logs and scores have loaded from the server at least once (safe to sync points). */
   synced: boolean;
   online: boolean;
@@ -152,6 +169,12 @@ export interface Actions {
   setMacroTargets(m: MacroTargets): void;
   setDisplayName(name: string): void;
   setRestDays(week: string, days: number[]): void;
+  /** Saves all-day stats from Apple Health or Fitbit (private). */
+  saveDaily(date: string, source: DailyStats['source'], stats: Partial<Record<StatKey, number>>): Promise<void>;
+  /** Max heart rate for effort; null clears it. */
+  setMaxHr(bpm: number | null): void;
+  /** Shares one day's fitness numbers with the league (called by the sync hook). */
+  writeFitnessDay(date: string, day: SharedDay): void;
   /** Saves one day's points to the league (called by the sync hook). */
   writeDayPoints(date: string, points: import('../scoring/scoring').DayPoints, goal: Goal, goalFrom: string): void;
 
