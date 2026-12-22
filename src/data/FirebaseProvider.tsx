@@ -443,16 +443,19 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
         );
       },
 
-      writeDayPoints(date, points, goal, goalFrom) {
+      writeDayPoints(date, points, goal, goalFrom, watch) {
         const l = lid();
         if (!l) return;
         const week = mondayOf(date);
+        const ref = doc(db, 'leagues', l, 'scores', `${me()}_${week}`);
+        const base = { uid: me(), week, goal, goalFrom, lastDate: date };
         swallow(
-          setDoc(
-            doc(db, 'leagues', l, 'scores', `${me()}_${week}`),
-            { uid: me(), week, goal, goalFrom, lastDate: date, days: { [date]: points } },
-            { merge: true },
-          ),
+          setDoc(ref, { ...base, watch, days: { [date]: points } }, { merge: true }).catch(() => {
+            // Security rules from before watch points refuse the new fields: save the rest anyway.
+            const { wat: _wat, ...rest } = points;
+            void _wat;
+            return setDoc(ref, { ...base, days: { [date]: rest } }, { merge: true });
+          }),
         );
       },
 

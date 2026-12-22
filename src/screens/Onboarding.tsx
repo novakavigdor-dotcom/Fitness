@@ -71,7 +71,7 @@ export function Onboarding() {
         <div className="stack">
           <h1 className="page-title">Do you wear a fitness watch?</h1>
           <p className="hint">
-            Apple Watch, Fitbit, Samsung, Garmin… Watch points (sleep, steps, calories burned) only count in a matchup when both of you
+            Apple Watch, Fitbit, Samsung, Garmin… A day is out of 200. The 66 watch points (sleep, steps, calories burned) only count in a matchup when both of you
             have one. You can change this later in Profile.
           </p>
           <button className={`goal-card ${watch === true ? 'on' : ''}`} onClick={() => setWatch(true)}>
@@ -83,7 +83,7 @@ export function Onboarding() {
           <button className={`goal-card ${watch === false ? 'on' : ''}`} onClick={() => setWatch(false)}>
             <span>
               <b>No watch</b>
-              <small>Your matchups use food, workouts and bonus only. Nobody gets watch points against you.</small>
+              <small>Your matchups are out of 134: food, workouts and bonus. Nobody gets watch points against you.</small>
             </span>
           </button>
         </div>

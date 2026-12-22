@@ -3,7 +3,7 @@
  * Pure functions. Results are always worked out from saved daily points;
  * nobody ever stores a win or a record.
  */
-import { DayPoints, Outcome, WeekResult, outcome, scoreWeek, winProbability } from '../scoring/scoring';
+import { DayPoints, Outcome, WeekResult, outcome, scoreWeek, watchPointsCount, winProbability } from '../scoring/scoring';
 import { addDays, weekDates } from './time';
 
 export interface Pairing {
@@ -19,12 +19,14 @@ export interface ScoreWeekLike {
   week: string;
   days: Record<string, DayPoints>;
   restDays?: number[];
+  watch?: boolean;
 }
 
 export interface MemberLike {
   uid: string;
   /** First Monday the player is no longer in the league (removed or left). */
   removedFrom?: string | null;
+  watch?: boolean;
 }
 
 /** Simple seeded shuffle so a schedule can be made reproducible in tests. */
@@ -106,9 +108,20 @@ export class ScoreBook {
   constructor(docs: ScoreWeekLike[]) {
     for (const d of docs) this.map.set(`${d.uid}_${d.week}`, d);
   }
-  week(uid: string, monday: string, today: string): WeekResult {
+  /** `watch`: add watch points (only for a matchup where they count). */
+  week(uid: string, monday: string, today: string, watch = false): WeekResult {
     const doc = this.map.get(`${uid}_${monday}`);
-    return scoreWeek({ dates: weekDates(monday), days: doc?.days ?? {}, restDays: doc?.restDays ?? [], today });
+    return scoreWeek({ dates: weekDates(monday), days: doc?.days ?? {}, restDays: doc?.restDays ?? [], today, watch });
+  }
+  /** Did this player wear a watch that week? Locked in by their first saved day; the live setting only fills in before that. */
+  wears(m: MemberLike | undefined, monday: string, today: string): boolean {
+    if (!m) return false;
+    const doc = this.map.get(`${m.uid}_${monday}`);
+    if (doc?.watch !== undefined) return doc.watch;
+    return today < addDays(monday, 7) || !doc ? m.watch === true : false;
+  }
+  watchCounts(a: MemberLike | undefined, b: MemberLike | undefined, monday: string, today: string): boolean {
+    return watchPointsCount(this.wears(a, monday, today), this.wears(b, monday, today));
   }
   raw(uid: string, monday: string): ScoreWeekLike | undefined {
     return this.map.get(`${uid}_${monday}`);
@@ -156,6 +169,7 @@ export function computeSeason(
     result.set(m.uid, { uid: m.uid, wins: 0, losses: 0, ties: 0, seasonAvg: 0, seasonDays: 0, loggedDays: 0, matches: [], weekly: [] });
   }
   const sums = new Map<string, number>();
+  const byId = new Map(members.map((m) => [m.uid, m]));
 
   weeks.forEach((monday, idx) => {
     if (monday > today) return;
@@ -169,12 +183,13 @@ export function computeSeason(
       s.weekly.push({ week: monday, score: w.score, complete: w.complete });
     }
     for (const p of weekPairings(schedule, monday, members)) {
-      const wa = scores.week(p.a, monday, today);
+      const watch = scores.watchCounts(byId.get(p.a), p.b ? byId.get(p.b) : undefined, monday, today);
+      const wa = scores.week(p.a, monday, today, watch);
       if (p.b === null) {
         result.get(p.a)?.matches.push({ week: monday, weekNumber: idx + 1, opponent: null, mine: wa.score, theirs: 0, complete: wa.complete, outcome: null });
         continue;
       }
-      const wb = scores.week(p.b, monday, today);
+      const wb = scores.week(p.b, monday, today, watch);
       const complete = wa.complete && wb.complete;
       const oa = complete ? outcome(wa.score, wb.score) : null;
       const ob = complete ? outcome(wb.score, wa.score) : null;
@@ -205,7 +220,9 @@ export function matchupOdds(
   a: { week: WeekResult; summary: PlayerSummary | undefined },
   b: { week: WeekResult; summary: PlayerSummary | undefined },
 ): number | null {
-  const exp = (x: typeof a) => (x.summary && x.summary.seasonDays > 0 ? x.summary.seasonAvg : x.week.score);
+  // The season average has no watch points, so add this week's when they count (0 when they don't).
+  const exp = (x: typeof a) =>
+    x.summary && x.summary.seasonDays > 0 ? x.summary.seasonAvg + (x.week.category.wat ?? 0) : x.week.score;
   return winProbability(
     { week: a.week, expected: exp(a), seasonLoggedDays: a.summary?.loggedDays ?? 0 },
     { week: b.week, expected: exp(b), seasonLoggedDays: b.summary?.loggedDays ?? 0 },

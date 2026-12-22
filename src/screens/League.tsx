@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BONUS_POINTS, CARDIO_LEVELS, COMING_SOON, DAY_MAX, GAIN_CALORIE_LEVELS, GOAL_LABEL, STRENGTH_LEVELS, fmtAvg, type Level } from '../scoring/scoring';
+import { BONUS_POINTS, CARDIO_LEVELS, DAY_MAX, FULL_DAY_MAX, GAIN_CALORIE_LEVELS, GOAL_LABEL, STRENGTH_LEVELS, WATCH_LEVELS, WATCH_MAX, fmtAvg, type Level } from '../scoring/scoring';
 import { Avatar, Sheet } from '../components/ui';
 import { IconChat, IconCrown } from '../components/icons';
 import { useBanner } from '../components/Banner';
@@ -371,7 +371,8 @@ function Rules() {
       <div className="card">
         <h3>How a day is scored</h3>
         <p>
-          Every day is worth up to <b>{DAY_MAX} points</b>: strength 42, cardio 44, calories 48, protein 26 and bonus 15. Levels stack: every
+          Every day is worth up to <b>{FULL_DAY_MAX} points</b>: strength 32, cardio 34, calories 37, protein 20, bonus 11 and watch {WATCH_MAX}. If either player in a
+          matchup has no watch, the watch points come off and that matchup is out of {DAY_MAX}. Levels stack: every
           level you reach adds its points on top of the ones below. In between levels, points rise evenly.
         </p>
       </div>
@@ -395,13 +396,13 @@ function Rules() {
           <b>
             {GOAL_LABEL.lose} and {GOAL_LABEL.balanced}:
           </b>{' '}
-          land anywhere in your own range for the full 48. Below the range you earn points in proportion. Above it, points drop evenly and hit
+          land anywhere in your own range for the full 37. Below the range you earn points in proportion. Above it, points drop evenly and hit
           zero at 30% over the top.
         </p>
       </div>
       <div className="card">
         <h3>Protein</h3>
-        <p>Up to 26 points, growing in proportion to your target and stopping once you hit it.</p>
+        <p>Up to 20 points, growing in proportion to your target and stopping once you hit it.</p>
       </div>
       <div className="card">
         <h3>Bonus (once a day each)</h3>
@@ -413,21 +414,20 @@ function Rules() {
         </ul>
       </div>
       <div className="card">
-        <h3>Coming soon</h3>
+        <h3>Watch (up to {WATCH_MAX})</h3>
+        {Object.values(WATCH_LEVELS).map((w) => (
+          <div key={w.label}>
+            <p>
+              <b>{w.label}</b>
+            </p>
+            <LevelTable unit={w.unit} levels={w.levels} />
+          </div>
+        ))}
         <p>
-          Planned, from your watch, not worth points yet. They'll only count in a matchup where <b>both</b> players have a watch. Standings
-          always use the no-watch points, so everyone is compared the same way.
+          These count only when <b>both</b> players in the matchup have a watch. Your answer is locked in for the week with your first saved
+          day, so changing it in Profile starts the next week. Standings averages leave watch points out, so everyone is compared the same
+          way. Friends see one combined watch number, never your sleep.
         </p>
-        <ul>
-          {COMING_SOON.map((c) => (
-            <li key={c.key}>
-              <b>
-                {c.label} (up to {c.max}):
-              </b>{' '}
-              {c.levels.join(' · ')}
-            </li>
-          ))}
-        </ul>
       </div>
       <div className="card">
         <h3>Rest days</h3>

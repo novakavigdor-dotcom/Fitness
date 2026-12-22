@@ -4,10 +4,11 @@
  * Pure functions only: no Firebase, no React, no clocks. Every number is kept
  * unrounded; round only when showing it on screen (see fmtPts / fmtAvg).
  *
- * A day is worth at most 175: strength 42 + cardio 44 + calories 48 +
- * protein 26 + bonus 15. Strength, cardio and (for Gain weight) calories use
+ * A day is worth at most 200: strength 32 + cardio 34 + calories 37 +
+ * protein 20 + bonus 11 (= 134), plus 66 from watch stats. The 66 only counts
+ * in a matchup where both players wear a watch; otherwise it's out of 134.
+ * Strength, cardio and (for Gain weight) calories use
  * stacking levels: every level you reach adds its points on top.
- * Sleep, steps and calories burned are planned (COMING_SOON) and score 0.
  */
 
 export type Goal = 'build' | 'lose' | 'balanced';
@@ -36,6 +37,8 @@ export interface DayPoints {
   str: number;
   car: number;
   bon: number;
+  /** Watch points: sleep + steps + calories burned, combined so sleep itself stays private. */
+  wat?: number;
 }
 
 export interface FoodLike {
@@ -56,7 +59,7 @@ export const GOAL_LABEL: Record<Goal, string> = {
 };
 
 /** The same for every goal; goals only change how calories eaten score. */
-const MAXES: Record<Category, number> = { cal: 48, pro: 26, str: 42, car: 44 };
+const MAXES: Record<Category, number> = { cal: 37, pro: 20, str: 32, car: 34 };
 export const CATEGORY_MAXES: Record<Goal, Record<Category, number>> = {
   build: MAXES,
   lose: MAXES,
@@ -69,39 +72,71 @@ export interface Level {
   pts: number;
 }
 
-/** Strength minutes (points at Hard effort). 60 min = 8 + 14 + 20 = 42. */
+/** Strength minutes (points at Hard effort). 60 min = 6 + 11 + 15 = 32. */
 export const STRENGTH_LEVELS: Level[] = [
-  { at: 30, pts: 8 },
-  { at: 45, pts: 14 },
-  { at: 60, pts: 20 },
+  { at: 30, pts: 6 },
+  { at: 45, pts: 11 },
+  { at: 60, pts: 15 },
 ];
 
-/** Cardio minutes (points at Hard effort). 60 min = 8 + 16 + 20 = 44. */
+/** Cardio minutes (points at Hard effort). 60 min = 6 + 12 + 16 = 34. */
 export const CARDIO_LEVELS: Level[] = [
-  { at: 15, pts: 8 },
-  { at: 30, pts: 16 },
-  { at: 60, pts: 20 },
+  { at: 15, pts: 6 },
+  { at: 30, pts: 12 },
+  { at: 60, pts: 16 },
 ];
 
-/** Calories eaten, Gain weight only. 3,000 cal = 48. */
+/** Calories eaten, Gain weight only. 3,000 cal = 37. */
 export const GAIN_CALORIE_LEVELS: Level[] = [
-  { at: 1000, pts: 4 },
-  { at: 1500, pts: 5 },
-  { at: 2000, pts: 6 },
-  { at: 2500, pts: 8 },
-  { at: 2800, pts: 10 },
-  { at: 3000, pts: 15 },
+  { at: 1000, pts: 3 },
+  { at: 1500, pts: 4 },
+  { at: 2000, pts: 5 },
+  { at: 2500, pts: 6 },
+  { at: 2800, pts: 8 },
+  { at: 3000, pts: 11 },
 ];
 
-/** Planned categories that need watch data. Shown as "coming soon", worth 0 for now. */
-export const COMING_SOON: { key: string; label: string; max: number; levels: string[] }[] = [
-  { key: 'sleep', label: 'Sleep', max: 17, levels: ['6 h: 3', '7 h: 4', '8 h+: 5', 'Deep sleep 1 h: 3', 'REM 1 h: 2'] },
-  { key: 'steps', label: 'Steps', max: 15, levels: ['5,000: 3', '10,000: 4', '15,000: 8'] },
-  { key: 'burn', label: 'Calories burned', max: 34, levels: ['1,000: 6', '2,000: 12', '3,500+: 16'] },
-];
+export type WatchPart = 'sleep' | 'deep' | 'rem' | 'steps' | 'burn';
+
+/** Watch stats, 66 points in all. Sleep is in hours; burn is total calories burned. */
+export const WATCH_LEVELS: Record<WatchPart, { label: string; unit: string; levels: Level[] }> = {
+  sleep: { label: 'Sleep', unit: 'h', levels: [{ at: 6, pts: 3 }, { at: 7, pts: 4 }, { at: 8, pts: 5 }] },
+  deep: { label: 'Deep sleep', unit: 'h', levels: [{ at: 1, pts: 3 }] },
+  rem: { label: 'REM sleep', unit: 'h', levels: [{ at: 1, pts: 2 }] },
+  steps: { label: 'Steps', unit: 'steps', levels: [{ at: 5000, pts: 3 }, { at: 10000, pts: 4 }, { at: 15000, pts: 8 }] },
+  burn: { label: 'Calories burned', unit: 'cal', levels: [{ at: 1000, pts: 6 }, { at: 2000, pts: 12 }, { at: 3500, pts: 16 }] },
+};
+export const WATCH_MAX = 66;
+
+export interface WatchLike {
+  sleepMin?: number;
+  deepMin?: number;
+  remMin?: number;
+  steps?: number;
+  activeCal?: number;
+  restingCal?: number;
+  totalCal?: number;
+}
+
+/** Points per watch stat for one day. Missing stats are worth 0. */
+export function watchParts(d: WatchLike | undefined): Record<WatchPart, number> {
+  const burned = clean(d?.totalCal) || clean(d?.activeCal) + clean(d?.restingCal);
+  return {
+    sleep: levelPoints(clean(d?.sleepMin) / 60, WATCH_LEVELS.sleep.levels),
+    deep: levelPoints(clean(d?.deepMin) / 60, WATCH_LEVELS.deep.levels),
+    rem: levelPoints(clean(d?.remMin) / 60, WATCH_LEVELS.rem.levels),
+    steps: levelPoints(clean(d?.steps), WATCH_LEVELS.steps.levels),
+    burn: levelPoints(burned, WATCH_LEVELS.burn.levels),
+  };
+}
+
+export function watchPoints(d: WatchLike | undefined): number {
+  const p = watchParts(d);
+  return Math.min(WATCH_MAX, p.sleep + p.deep + p.rem + p.steps + p.burn);
+}
 
 /**
- * Watch points (the COMING_SOON categories, once turned on) count only in a
+ * Watch points count only in a
  * matchup where BOTH players wear a watch. Standings always use the no-watch
  * points, so everyone in the league is compared on the same things.
  */
@@ -133,15 +168,22 @@ export function levelsMax(levels: Level[]): number {
 }
 
 export const BONUS_POINTS: Record<BonusType, number> = {
-  walk: 5,
-  stretch: 4,
-  sauna: 3,
-  cold: 3,
+  walk: 4,
+  stretch: 3,
+  sauna: 2,
+  cold: 2,
 };
 
-export const BONUS_MAX = 15;
-export const BASE_MAX = MAXES.cal + MAXES.pro + MAXES.str + MAXES.car; // 160
-export const DAY_MAX = BASE_MAX + BONUS_MAX; // 175
+export const BONUS_MAX = 11;
+export const BASE_MAX = MAXES.cal + MAXES.pro + MAXES.str + MAXES.car; // 123
+/** Without watch points (also what standings use). */
+export const DAY_MAX = BASE_MAX + BONUS_MAX; // 134
+/** With watch points. */
+export const FULL_DAY_MAX = DAY_MAX + WATCH_MAX; // 200
+
+export function dayMax(watch: boolean): number {
+  return watch ? FULL_DAY_MAX : DAY_MAX;
+}
 
 export const EFFORT_MULTIPLIER: Record<Effort, number> = {
   easy: 0.6,
@@ -152,7 +194,7 @@ export const EFFORT_MULTIPLIER: Record<Effort, number> = {
 /** How far over the top of the calorie range points reach zero (30%). */
 export const CALORIE_OVER_LIMIT = 0.3;
 
-export const ZERO_DAY: DayPoints = { cal: 0, pro: 0, str: 0, car: 0, bon: 0 };
+export const ZERO_DAY: DayPoints = { cal: 0, pro: 0, str: 0, car: 0, bon: 0, wat: 0 };
 
 /** Treats NaN, Infinity, negatives and non-numbers as 0. */
 function clean(n: unknown): number {
@@ -245,12 +287,13 @@ export function dayPoints(
   };
 }
 
-export function dayTotal(p: DayPoints): number {
-  return p.cal + p.pro + p.str + p.car + p.bon;
+/** A day's total. Watch points are only added when they count. */
+export function dayTotal(p: DayPoints, watch = false): number {
+  return p.cal + p.pro + p.str + p.car + p.bon + (watch ? clean(p.wat) : 0);
 }
 
-export function isPerfectDay(total: number): boolean {
-  return total >= DAY_MAX - 1e-6;
+export function isPerfectDay(total: number, watch = false): boolean {
+  return total >= dayMax(watch) - 1e-6;
 }
 
 /** Makes sure stored points can never go over a category max (used before saving). */
@@ -262,6 +305,7 @@ export function clampDay(p: DayPoints, goal: Goal): DayPoints {
     str: clamp(clean(p.str), 0, m.str),
     car: clamp(clean(p.car), 0, m.car),
     bon: clamp(clean(p.bon), 0, BONUS_MAX),
+    ...(p.wat === undefined ? {} : { wat: clamp(clean(p.wat), 0, WATCH_MAX) }),
   };
 }
 
@@ -279,6 +323,8 @@ export interface WeekInput {
   restDays: number[];
   /** Today's date. Days after today have not happened yet. */
   today: string;
+  /** Count watch points. Off unless both players in the matchup wear a watch. */
+  watch?: boolean;
 }
 
 export interface WeekResult {
@@ -320,6 +366,7 @@ export function validRestDays(rest: number[]): number[] {
  * Food and bonus points on a rest day are earned normally.
  */
 export function scoreWeek(input: WeekInput): WeekResult {
+  const watch = input.watch === true;
   const rest = validRestDays(input.restDays);
   const elapsed = input.dates.filter((d) => d <= input.today);
   const raw = (d: string): DayPoints => input.days[d] ?? ZERO_DAY;
@@ -340,11 +387,11 @@ export function scoreWeek(input: WeekInput): WeekResult {
   elapsed.forEach((d, i) => {
     const r = raw(d);
     const isRest = rest.includes(i);
-    const p: DayPoints = isRest ? { ...r, str: avgStr, car: avgCar } : { ...r };
+    const p: DayPoints = { ...r, ...(isRest ? { str: avgStr, car: avgCar } : {}), wat: watch ? clean(r.wat) : 0 };
     effective[d] = p;
-    const t = dayTotal(p);
+    const t = dayTotal(p, watch);
     totals[d] = t;
-    (Object.keys(category) as (keyof DayPoints)[]).forEach((k) => (category[k] += p[k]));
+    (Object.keys(category) as (keyof DayPoints)[]).forEach((k) => (category[k] = (category[k] ?? 0) + (p[k] ?? 0)));
     if (isRest || dayTotal(r) > 0) loggedDays++;
     if (d === input.today) todayTotal = t;
     else {
@@ -354,7 +401,7 @@ export function scoreWeek(input: WeekInput): WeekResult {
   });
 
   const count = elapsed.length;
-  if (count) (Object.keys(category) as (keyof DayPoints)[]).forEach((k) => (category[k] /= count));
+  if (count) (Object.keys(category) as (keyof DayPoints)[]).forEach((k) => (category[k] = (category[k] ?? 0) / count));
   const sum = Object.values(totals).reduce((a, b) => a + b, 0);
 
   return {

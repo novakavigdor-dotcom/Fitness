@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BONUS_MAX, BONUS_POINTS, CARDIO_LEVELS, CATEGORY_MAXES, COMING_SOON, DAY_MAX, STRENGTH_LEVELS, fmtPts, isPerfectDay, type BonusType, type Level } from '../scoring/scoring';
+import { BONUS_MAX, BONUS_POINTS, CARDIO_LEVELS, CATEGORY_MAXES, STRENGTH_LEVELS, WATCH_LEVELS, WATCH_MAX, dayMax, levelsMax, fmtPts, isPerfectDay, watchParts, type BonusType, type Level, type WatchPart } from '../scoring/scoring';
 import { AnimatedNumber, Avatar, Bar, Ring } from '../components/ui';
 import {
   IconBonus,
@@ -36,7 +36,10 @@ export function Today() {
   const { goal, targets } = myDayPoints(state, date);
   const effective = week.result.effective[date] ?? { cal: 0, pro: 0, str: 0, car: 0, bon: 0 };
   const total = week.result.totals[date] ?? 0;
-  const perfect = isPerfectDay(total);
+  const max = dayMax(week.watch.counts);
+  const perfect = isPerfectDay(total, week.watch.counts);
+  const watchStats = state.daily.find((d) => d.date === date);
+  const parts = watchParts(watchStats);
   const isRest = week.restDays.includes(weekdayIndex(date));
   const maxes = CATEGORY_MAXES[goal];
   const { foods, workouts } = logsFor(state, date);
@@ -99,7 +102,7 @@ export function Today() {
       )}
 
       <div className={`hero-ring ${perfect ? 'perfect' : ''}`}>
-        <Ring size={264} stroke={20} value={total} max={DAY_MAX} gold={perfect} />
+        <Ring size={264} stroke={20} value={total} max={max} gold={perfect} />
         <div className="ring-center">
           <div className="label-caps" style={perfect ? { color: 'var(--gold)' } : undefined}>
             {perfect ? 'Perfect day' : 'Daily score'}
@@ -108,7 +111,7 @@ export function Today() {
             <AnimatedNumber value={total} />
           </div>
           <div className="ring-sub">{targets.calMax ? calLine : 'Set your targets in Profile'}</div>
-          <div className="ring-max num">/ {DAY_MAX} pts</div>
+          <div className="ring-max num">/ {max} pts</div>
         </div>
       </div>
 
@@ -218,21 +221,35 @@ export function Today() {
           </button>
         </div>
 
-        <div className="card">
-          <div className="card-title">
-            Coming soon <span className="muted" style={{ letterSpacing: 0, textTransform: 'none' }}>From your watch</span>
-          </div>
-          {COMING_SOON.map((c) => (
-            <div key={c.key} className="metric disabled">
-              <div>
-                <div className="metric-name">{c.label}</div>
-                <div className="metric-detail">{c.levels.join(' · ')}</div>
-              </div>
-              <div className="metric-pts muted num">up to {c.max}</div>
+        {week.watch.mine && (
+          <div className="card">
+            <div className="card-title">
+              Watch{' '}
+              <span className="muted num" style={{ letterSpacing: 0, textTransform: 'none' }}>
+                {week.watch.counts ? `${fmtPts(effective.wat ?? 0)}/${WATCH_MAX} pts` : 'Off this week'}
+              </span>
             </div>
-          ))}
-          <p className="hint" style={{ margin: '8px 0 0' }}>Not worth points yet. Your league will turn these on later.</p>
-        </div>
+            {(Object.keys(WATCH_LEVELS) as WatchPart[]).map((k) => {
+              const { label, unit, levels } = WATCH_LEVELS[k];
+              return (
+                <div key={k} className={`watch-row ${week.watch.counts ? '' : 'off'}`}>
+                  <div>
+                    <div className="metric-name">{label}</div>
+                    <div className="metric-detail num">{levels.map((l) => `${n(l.at)} +${l.pts}`).join(' · ')} {unit === 'steps' ? '' : `(${unit})`}</div>
+                  </div>
+                  <Pts v={week.watch.counts ? parts[k] : 0} max={levelsMax(levels)} />
+                </div>
+              );
+            })}
+            <p className="hint" style={{ margin: '8px 0 0' }}>
+              {!week.watch.counts
+                ? `${week.watch.opponent?.name.split(' ')[0] ?? 'Your opponent'} has no watch, so this week is out of ${max}.`
+                : watchStats
+                  ? 'Friends only see the combined watch points, never your sleep.'
+                  : 'No watch stats for this day yet. Sync your watch on the Fitness tab.'}
+            </p>
+          </div>
+        )}
 
         {(foods.length > 0 || workouts.length > 0) && (
           <div className="card">

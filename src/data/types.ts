@@ -100,6 +100,8 @@ export interface ScoreWeekDoc {
   goalFrom: string;
   days: Record<string, DayPoints>;
   restDays: number[];
+  /** Wore a watch this week. Locked in once the week starts, so changing the setting never rewrites results. */
+  watch?: boolean;
 }
 
 /** SHARED: leagues/{id}/fitness/{uid}_{monday}. Daily fitness numbers, no heart rate or sleep. */
@@ -181,7 +183,7 @@ export interface Actions {
   /** Shares one day's fitness numbers with the league (called by the sync hook). */
   writeFitnessDay(date: string, day: SharedDay): void;
   /** Saves one day's points to the league (called by the sync hook). */
-  writeDayPoints(date: string, points: import('../scoring/scoring').DayPoints, goal: Goal, goalFrom: string): void;
+  writeDayPoints(date: string, points: import('../scoring/scoring').DayPoints, goal: Goal, goalFrom: string, watch: boolean): void;
 
   sendMessage(text: string): void;
   startSeason(startMonday: string, weeks: number): Promise<void>;

@@ -409,7 +409,7 @@ function ScreenshotSheet({ onClose }: { onClose: () => void }) {
           {saving ? 'Saving…' : `Save ${date === today ? "today's" : "yesterday's"} stats`}
         </button>
         <p className="hint" style={{ margin: 0 }}>
-          These are for your Fitness tab and the league board, not points. Check the numbers: AI can misread a screenshot. Your
+          Sleep, steps and calories burned also earn watch points when you and your opponent both have a watch. Check the numbers: AI can misread a screenshot. Your
           screenshots only go to your own AI app, never to Locked In. Heart and sleep stay private.
         </p>
         <textarea id="ai-stats-prompt" className="sr-only" readOnly value={AI_STATS_PROMPT} tabIndex={-1} aria-hidden="true" />

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CATEGORY_MAXES, DayPoints, ZERO_DAY, dayPoints, scoreWeek, type Goal, type Targets } from '../scoring/scoring';
-import { ScoreBook, computeSeason, rankStandings, type PlayerSummary } from '../lib/league';
+import { CATEGORY_MAXES, DayPoints, ZERO_DAY, dayPoints, scoreWeek, watchPoints, type Goal, type Targets } from '../scoring/scoring';
+import { ScoreBook, computeSeason, rankStandings, weekPairings, type PlayerSummary } from '../lib/league';
 import { addDays, mondayOf, torontoDate, weekDates } from '../lib/time';
 
 /** How many past days of private logs each phone keeps loaded. */
@@ -37,7 +37,22 @@ export function myDayPoints(state: AppState, date: string): { goal: Goal; target
   const goal = plan?.goal ?? 'balanced';
   const targets = plan?.targets ?? EMPTY_TARGETS;
   const { foods, workouts } = logsFor(state, date);
-  return { goal, targets, points: dayPoints(foods, workouts, goal, targets) };
+  return { goal, targets, points: { ...dayPoints(foods, workouts, goal, targets), wat: watchPoints(state.daily.find((d) => d.date === date)) } };
+}
+
+/**
+ * Do my watch points count this week? With an opponent: only if we both wear
+ * a watch. With no opponent (bye, no league): if I wear one.
+ */
+export function myWatchWeek(state: AppState, monday: string, today: string): { mine: boolean; counts: boolean; opponent: Member | null } {
+  const uid = state.authUser?.uid;
+  const book = new ScoreBook(state.scores.filter((s) => s.week === monday));
+  const me = state.members.find((m) => m.uid === uid);
+  const mine = me ? book.wears({ ...me, watch: state.profile?.hasWatch }, monday, today) : state.profile?.hasWatch === true;
+  const pair = weekPairings(state.league?.schedule ?? {}, monday, state.members).find((p) => p.a === uid || p.b === uid);
+  const oppId = pair ? (pair.a === uid ? pair.b : pair.a) : null;
+  const opponent = state.members.find((m) => m.uid === oppId) ?? null;
+  return { mine, counts: mine && (!opponent || book.wears(opponent, monday, today)), opponent };
 }
 
 /** My week with rest days filled in. Local logs win for recent days; older days use saved points. */
@@ -53,7 +68,8 @@ export function useMyWeek(monday: string, today: string) {
       days[d] = d >= windowStart ? myDayPoints(state, d).points : doc?.days[d] ?? ZERO_DAY;
     }
     const restDays = doc?.restDays ?? [];
-    return { result: scoreWeek({ dates: weekDates(monday), days, restDays, today }), restDays };
+    const watch = myWatchWeek(state, monday, today);
+    return { result: scoreWeek({ dates: weekDates(monday), days, restDays, today, watch: watch.counts }), restDays, watch };
   }, [state, monday, today]);
 }
 

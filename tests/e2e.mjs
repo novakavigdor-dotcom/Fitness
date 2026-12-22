@@ -191,9 +191,9 @@ try {
   }
   ok(after > before, `Bob sees Alice's score update live, no reload (${before} → rising)`);
   await bob.waitForTimeout(1500); // let the count-up animation finish
-  // Lose weight: calories in range 48 + protein at target 26 = 74 for today (Monday-only average if today is Monday)
+  // Lose weight: calories in range 37 + protein at target 20 = 57 for today (Monday-only average if today is Monday)
   const todayIdx = (new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Toronto' })).getDay() + 6) % 7;
-  const expectedAlice = 74 / (todayIdx + 1);
+  const expectedAlice = 57 / (todayIdx + 1);
   const settledAlice = await scoreFor('Alice');
   ok(Math.abs(settledAlice - expectedAlice) < 0.06, `Alice's live week score is exactly right (${settledAlice}, expected ${expectedAlice.toFixed(1)})`);
 
@@ -223,9 +223,9 @@ try {
   for (let k = 0; k < 2; k++) {
     if ((await sidesA.nth(k).locator('.vs-name').textContent()) === 'Bob') bobOnAlice = Number(await sidesA.nth(k).locator('.vs-score').textContent());
   }
-  // 45 min hard strength = 8 + 14 = 22 points
+  // 45 min hard strength = 6 + 11 = 17 points
   const dayIdx = (new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Toronto' })).getDay() + 6) % 7;
-  ok(Math.abs(bobOnAlice - 22 / (dayIdx + 1)) < 0.06, `Bob's score on Alice's phone is exactly right (${bobOnAlice})`);
+  ok(Math.abs(bobOnAlice - 17 / (dayIdx + 1)) < 0.06, `Bob's score on Alice's phone is exactly right (${bobOnAlice})`);
 
   // Privacy: Bob tries to read Alice's food and targets with his own login
   const peek = await bob.evaluate(
@@ -337,7 +337,7 @@ try {
     await alice.waitForTimeout(250);
   }
   ok(
-    aliceToday && Math.abs(aliceToday.car - 24) < 0.01 && aliceToday.bon === 4 && Math.abs(aliceToday.total - 102) < 0.01,
+    aliceToday && Math.abs(aliceToday.car - 18) < 0.01 && aliceToday.bon === 3 && Math.abs(aliceToday.total - 78) < 0.01,
     `Strava workouts score exactly like logged ones (cardio ${aliceToday?.car}, bonus ${aliceToday?.bon}, day ${aliceToday?.total})`,
   );
 

@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
-import { BONUS_POINTS, DAY_MAX, dayTotal, isPerfectDay, type Effort, type WorkoutType } from '../scoring/scoring';
+import { BONUS_POINTS, dayMax, dayTotal, isPerfectDay, type Effort, type WorkoutType } from '../scoring/scoring';
 import { useBanner } from '../components/Banner';
 import { IconCheck, IconStar, WORKOUT_ICON } from '../components/icons';
 import { NumberField, Sheet } from '../components/ui';
 import { useApp } from '../data/AppContext';
-import { logsFor, myDayPoints } from '../data/derived';
+import { logsFor, myDayPoints, myWatchWeek } from '../data/derived';
+import { mondayOf, torontoDate } from '../lib/time';
 import type { AppState, FoodEntry, NewFood, NewWorkout, WorkoutEntry } from '../data/types';
 import { parseNum } from '../data/util';
 import { AI_FOOD_PROMPT, parseAiFood, type AiFood } from '../lib/aiFood';
@@ -27,11 +28,12 @@ function useCelebrate() {
   const { state } = useApp();
   const banner = useBanner();
   return (date: string, change: (s: AppState) => AppState, text: string, undo: () => void) => {
-    const before = dayTotal(myDayPoints(state, date).points);
-    const after = dayTotal(myDayPoints(change(state), date).points);
+    const watch = myWatchWeek(state, mondayOf(date), torontoDate()).counts;
+    const before = dayTotal(myDayPoints(state, date).points, watch);
+    const after = dayTotal(myDayPoints(change(state), date).points, watch);
     const delta = after - before;
-    if (isPerfectDay(after) && !isPerfectDay(before)) {
-      banner({ text: `Perfect day. ${DAY_MAX} locked in`, tone: 'gold', undo, icon: <IconStar size={18} /> });
+    if (isPerfectDay(after, watch) && !isPerfectDay(before, watch)) {
+      banner({ text: `Perfect day. ${dayMax(watch)} locked in`, tone: 'gold', undo, icon: <IconStar size={18} /> });
       return;
     }
     const sign = delta >= 0 ? '+' : '−';

@@ -277,6 +277,7 @@ export const CATEGORY_ICON = {
   str: IconStrength,
   car: IconCardio,
   bon: IconBonus,
+  wat: IconFitness,
 } as const;
 
 export const WORKOUT_ICON = {

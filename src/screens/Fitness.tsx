@@ -26,7 +26,7 @@ import type { WorkoutEntry } from '../data/types';
 import { fmtDuration, fmtInt, fmtKm, sharedDay, speedLabel, sumDays, workoutStreak, type DailyStats } from '../lib/fitness';
 import { referenceMaxHr } from '../lib/strava';
 import { addDays, DAY_SHORT, mondayOf, prettyDate, weekDates, weekdayIndex } from '../lib/time';
-import { CATEGORY_MAXES, fmtPts } from '../scoring/scoring';
+import { BONUS_MAX, CATEGORY_MAXES, fmtPts } from '../scoring/scoring';
 import { WORKOUT_LABEL } from './LogSheets';
 import { AppleHealthCard, FitbitCard, ScreenshotCard, StravaCard } from './Sources';
 
@@ -136,7 +136,7 @@ export function Fitness() {
           <div className="grid-3 fit-points">
             <PointTile icon={<IconStrength size={18} />} label="Strength" v={points.str} max={maxes.str} />
             <PointTile icon={<IconCardio size={18} />} label="Cardio" v={points.car} max={maxes.car} />
-            <PointTile icon={<IconTrophy size={18} />} label="Bonus" v={points.bon} max={15} />
+            <PointTile icon={<IconTrophy size={18} />} label="Bonus" v={points.bon} max={BONUS_MAX} />
           </div>
           <p className="hint" style={{ margin: '10px 0 0' }}>
             Watch workouts score exactly like logged ones. Effort comes from your heart rate (max{' '}

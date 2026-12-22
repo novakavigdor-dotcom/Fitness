@@ -116,3 +116,35 @@ describe('season results', () => {
     expect(ranked.map((r) => r.uid)).toEqual(['top', 'mid', 'low']);
   });
 });
+
+describe('watch points in matchups', () => {
+  const schedule = { [START]: [{ a: 'x', b: 'y' }] };
+  // y earns less food/training but far more watch points
+  const book = (xw?: boolean, yw?: boolean) => {
+    const wk = (uid: string, cal: number, wat: number, watch?: boolean): ScoreWeekLike => ({
+      uid, week: START, watch, days: Object.fromEntries(weekDates(START).map((d) => [d, { ...day(cal), wat }])),
+    });
+    return new ScoreBook([wk('x', 30, 0, xw), wk('y', 20, 50, yw)]);
+  };
+  const players = (w: boolean) => [{ uid: 'x', watch: w }, { uid: 'y', watch: w }];
+
+  it('decide the matchup when both wear a watch, but never the season average', () => {
+    const s = computeSeason(schedule, players(true), book(true, true), '2027-01-11');
+    expect(s.get('y')!.wins).toBe(1);
+    expect(s.get('y')!.matches[0].mine).toBe(70);
+    expect(s.get('y')!.seasonAvg).toBe(20);
+  });
+
+  it('come off when one player has no watch', () => {
+    const s = computeSeason(schedule, players(true), book(false, true), '2027-01-11');
+    expect(s.get('x')!.wins).toBe(1);
+    expect(s.get('y')!.matches[0].mine).toBe(20);
+  });
+
+  it('changing the setting later never changes a past result', () => {
+    for (const now of [true, false]) {
+      expect(computeSeason(schedule, players(now), book(true, true), '2027-01-11').get('y')!.wins).toBe(1);
+      expect(computeSeason(schedule, players(now), book(), '2027-01-11').get('x')!.wins).toBe(1);
+    }
+  });
+});

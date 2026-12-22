@@ -37,7 +37,7 @@ const OLD_MONDAY = addDays(MONDAY, -7);
 
 const db = (uid: string): Firestore => env.authenticatedContext(uid).firestore() as unknown as Firestore;
 const anon = (): Firestore => env.unauthenticatedContext().firestore() as unknown as Firestore;
-const pts = (p: Partial<Record<'cal' | 'pro' | 'str' | 'car' | 'bon', number>> = {}) => ({
+const pts = (p: Partial<Record<'cal' | 'pro' | 'str' | 'car' | 'bon' | 'wat', number>> = {}) => ({
   cal: 0, pro: 0, str: 0, car: 0, bon: 0, ...p,
 });
 
@@ -400,7 +400,7 @@ describe('scores', () => {
 
   it("a player can write their own points for today", async () => {
     const alice = db('alice');
-    await assertSucceeds(setDoc(ref(alice, 'alice', MONDAY), scoreDoc('alice', MONDAY, TODAY, pts({ cal: 26, pro: 13.37, bon: 15 }))));
+    await assertSucceeds(setDoc(ref(alice, 'alice', MONDAY), scoreDoc('alice', MONDAY, TODAY, pts({ cal: 26, pro: 13.37, bon: 11 }))));
   });
 
   it("a player cannot write someone else's points", async () => {
@@ -415,17 +415,33 @@ describe('scores', () => {
 
   it('points cannot go over a category max', async () => {
     const alice = db('alice');
-    await assertFails(setDoc(ref(alice, 'alice', MONDAY), scoreDoc('alice', MONDAY, TODAY, pts({ cal: 49 }))));
-    await assertFails(setDoc(ref(alice, 'alice', MONDAY), scoreDoc('alice', MONDAY, TODAY, pts({ bon: 16 }))));
+    await assertFails(setDoc(ref(alice, 'alice', MONDAY), scoreDoc('alice', MONDAY, TODAY, pts({ cal: 38 }))));
+    await assertFails(setDoc(ref(alice, 'alice', MONDAY), scoreDoc('alice', MONDAY, TODAY, pts({ bon: 12 }))));
     await assertFails(setDoc(ref(alice, 'alice', MONDAY), scoreDoc('alice', MONDAY, TODAY, pts({ str: -1 }))));
   });
 
-  it('switching goal does not raise the caps (strength stays at most 42)', async () => {
+  it('watch points: one combined number, at most 66, never the sleep behind it', async () => {
+    const alice = db('alice');
+    const w = (p: ReturnType<typeof pts>) => scoreDoc('alice', MONDAY, TODAY, p, { watch: true });
+    await assertFails(setDoc(ref(alice, 'alice', MONDAY), w(pts({ wat: 67 }))));
+    await assertFails(setDoc(ref(alice, 'alice', MONDAY), w({ ...pts({ wat: 5 }), sleep: 5 } as ReturnType<typeof pts>)));
+    await assertSucceeds(setDoc(ref(alice, 'alice', MONDAY), w(pts({ wat: 66 }))));
+  });
+
+  it('wearing a watch is locked in once saved for the week', async () => {
+    const alice = db('alice');
+    await assertFails(setDoc(ref(alice, 'alice', MONDAY), scoreDoc('alice', MONDAY, TODAY, pts(), { watch: 'yes' })));
+    await assertSucceeds(setDoc(ref(alice, 'alice', MONDAY), scoreDoc('alice', MONDAY, TODAY, pts())));
+    await assertSucceeds(setDoc(ref(alice, 'alice', MONDAY), { watch: true }, { merge: true }));
+    await assertFails(setDoc(ref(alice, 'alice', MONDAY), { watch: false }, { merge: true }));
+  });
+
+  it('switching goal does not raise the caps (strength stays at most 32)', async () => {
     const alice = db('alice');
     await assertFails(
-      setDoc(ref(alice, 'alice', MONDAY), { ...scoreDoc('alice', MONDAY, TODAY, pts({ str: 43 })), goal: 'build' }),
+      setDoc(ref(alice, 'alice', MONDAY), { ...scoreDoc('alice', MONDAY, TODAY, pts({ str: 33 })), goal: 'build' }),
     );
-    await assertSucceeds(setDoc(ref(alice, 'alice', MONDAY), scoreDoc('alice', MONDAY, TODAY, pts({ str: 42, car: 44, cal: 48 }))));
+    await assertSucceeds(setDoc(ref(alice, 'alice', MONDAY), scoreDoc('alice', MONDAY, TODAY, pts({ str: 32, car: 34, cal: 37 }))));
   });
 
   it('locked days cannot be changed', async () => {

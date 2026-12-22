@@ -280,13 +280,13 @@ Install Java from https://adoptium.net (pick version 25 or newer). The first `te
 
 All scoring lives in one pure file, `src/scoring/scoring.ts`, with tests in `src/scoring/scoring.test.ts`. The **Rules** tab in the app explains it in plain English. In short:
 
-- A day is worth up to **175**: strength 42 + cardio 44 + calories 48 + protein 26 + bonus 15. Same for every goal.
+- A day is worth up to **200**: strength 32 + cardio 34 + calories 37 + protein 20 + bonus 11 (= 134), plus watch 66. Same for every goal.
 - **Levels stack:** every level you reach adds its points on top; between levels points rise evenly.
-- **Strength:** 30 min +8, 45 min +14, 60 min +20 (= 42). **Cardio:** 15 min +8, 30 min +16, 60 min +20 (= 44). Those are Hard; Medium earns 80%, Easy 60%. Same-day sessions add their minutes.
-- **Calories eaten:** Gain weight stacks 1,000 +4, 1,500 +5, 2,000 +6, 2,500 +8, 2,800 +10, 3,000 +15 (= 48). Lose weight and Maintain get the full 48 inside their own range, in proportion below it, dropping to 0 at 30% over the top.
-- **Protein:** up to 26, in proportion to your target.
-- **Coming soon (0 points for now):** sleep (17), steps (15), calories burned (34), from watch data.
-- **Bonus:** walk 5, stretching or arm care 4, sauna 3, cold plunge 3. Each counts once a day.
+- **Strength:** 30 min +6, 45 min +11, 60 min +15. **Cardio:** 15 min +6, 30 min +12, 60 min +16. Those are Hard; Medium earns 80%, Easy 60%. Same-day sessions add their minutes.
+- **Calories eaten:** Gain weight stacks 1,000 +3, 1,500 +4, 2,000 +5, 2,500 +6, 2,800 +8, 3,000 +11. Lose weight and Maintain get the full 37 inside their own range, in proportion below it, dropping to 0 at 30% over the top.
+- **Protein:** up to 20, in proportion to your target.
+- **Bonus:** walk 4, stretching or arm care 3, sauna 2, cold plunge 2. Each counts once a day.
+- **Watch:** sleep 6 h +3, 7 h +4, 8 h +5; deep sleep 1 h +3; REM 1 h +2; steps 5,000 +3, 10,000 +4, 15,000 +8; total calories burned 1,000 +6, 2,000 +12, 3,500 +16. Counts only in a matchup where both players have a watch; otherwise the matchup is out of 134. Season averages leave it out. Each player's yes/no is locked in per week.
 - **Rest days:** up to 3 a week, chosen before the week starts. Strength and cardio on a rest day = your average from that week's training days.
 - **Weeks** run Monday to Sunday, Toronto time. The live score is the average of the days so far; the final score is the average of all 7 days.
 

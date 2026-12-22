@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BONUS_MAX, DAY_MAX, fmtAvg, fmtPts, watchPointsCount, type Category, type DayPoints, type WeekResult } from '../scoring/scoring';
+import { BONUS_MAX, WATCH_MAX, dayMax, fmtAvg, fmtPts, type Category, type DayPoints, type WeekResult } from '../scoring/scoring';
 import { AnimatedNumber, Avatar } from '../components/ui';
 import { CATEGORY_ICON, IconChat } from '../components/icons';
 import { useApp } from '../data/AppContext';
@@ -10,12 +10,13 @@ import { DAY_SHORT, mondayOf, shortDate, weekDates } from '../lib/time';
 import type { Member } from '../data/types';
 import { NoLeague, Preseason } from './League';
 
-const CATS: { key: Category | 'bon'; label: string }[] = [
+const CATS: { key: Category | 'bon' | 'wat'; label: string }[] = [
   { key: 'cal', label: 'Calories' },
   { key: 'pro', label: 'Protein' },
   { key: 'str', label: 'Strength' },
   { key: 'car', label: 'Cardio' },
   { key: 'bon', label: 'Bonus' },
+  { key: 'wat', label: 'Watch' },
 ];
 
 export function Matchup() {
@@ -126,10 +127,11 @@ function MatchDetail({
   setDay: (d: string | null) => void;
   onBack?: () => void;
 }) {
-  const wa = lv.book.week(a, week, today);
-  const wb = lv.book.week(b, week, today);
   const ma = lv.memberById.get(a);
   const mb = lv.memberById.get(b);
+  const watch = lv.book.watchCounts(ma, mb, week, today);
+  const wa = lv.book.week(a, week, today, watch);
+  const wb = lv.book.week(b, week, today, watch);
   const sa = lv.season.get(a);
   const sb = lv.season.get(b);
   const live = !wa.complete && week <= today;
@@ -148,7 +150,7 @@ function MatchDetail({
       )}
       <div className="card vs-card">
         <div className="vs-grid">
-          <Side m={ma} avg={sa?.seasonAvg ?? 0} score={scoreA} lead={scoreA > scoreB + 1e-9} decimals={day ? 0 : 1} />
+          <Side max={dayMax(watch)} m={ma} avg={sa?.seasonAvg ?? 0} score={scoreA} lead={scoreA > scoreB + 1e-9} decimals={day ? 0 : 1} />
           <div className="vs-mid">
             <span className="vs">VS</span>
             <span className="label-caps" style={{ marginTop: 6 }}>Record</span>
@@ -161,7 +163,7 @@ function MatchDetail({
               </span>
             )}
           </div>
-          <Side m={mb} avg={sb?.seasonAvg ?? 0} score={scoreB} lead={scoreB > scoreA + 1e-9} right decimals={day ? 0 : 1} />
+          <Side max={dayMax(watch)} m={mb} avg={sb?.seasonAvg ?? 0} score={scoreB} lead={scoreB > scoreA + 1e-9} right decimals={day ? 0 : 1} />
         </div>
         {live &&
           (odds !== null ? (
@@ -184,7 +186,7 @@ function MatchDetail({
               Win chance shows once you both have 3 logged days
             </div>
           ))}
-        <WatchRule a={ma} b={mb} />
+        <WatchRule a={ma} b={mb} aWears={lv.book.wears(ma, week, today)} bWears={lv.book.wears(mb, week, today)} />
       </div>
 
       <div className="card" style={{ padding: '8px 10px' }}>
@@ -201,15 +203,15 @@ function MatchDetail({
       </div>
 
       <div className="card" style={{ padding: '6px 16px' }}>
-        {CATS.map(({ key, label }) => (
+        {CATS.filter((c) => c.key !== 'wat' || watch).map(({ key, label }) => (
           <CatRow
             key={key}
             label={label}
             k={key}
             pa={pointsFor(wa, day)}
             pb={pointsFor(wb, day)}
-            maxA={key === 'bon' ? BONUS_MAX : maxesFor(ma, week).maxes[key]}
-            maxB={key === 'bon' ? BONUS_MAX : maxesFor(mb, week).maxes[key]}
+            maxA={key === 'wat' ? WATCH_MAX : key === 'bon' ? BONUS_MAX : maxesFor(ma, week).maxes[key]}
+            maxB={key === 'wat' ? WATCH_MAX : key === 'bon' ? BONUS_MAX : maxesFor(mb, week).maxes[key]}
           />
         ))}
       </div>
@@ -254,7 +256,7 @@ function CatRow({ label, k, pa, pb, maxA, maxB }: { label: string; k: keyof DayP
   );
 }
 
-function Side({ m, avg, score, lead, right, decimals }: { m?: Member; avg: number; score: number; lead: boolean; right?: boolean; decimals: number }) {
+function Side({ max, m, avg, score, lead, right, decimals }: { max: number; m?: Member; avg: number; score: number; lead: boolean; right?: boolean; decimals: number }) {
   const name = m?.name ?? 'Player';
   return (
     <div className={`vs-side ${right ? 'right' : ''}`}>
@@ -264,25 +266,26 @@ function Side({ m, avg, score, lead, right, decimals }: { m?: Member; avg: numbe
       <div className={`vs-score ${lead ? 'lead' : ''}`}>
         <AnimatedNumber value={score} decimals={decimals} />
       </div>
-      <div className="vs-of num">/ {DAY_MAX} pts</div>
+      <div className="vs-of num">/ {max} pts</div>
     </div>
   );
 }
 
 function Bye({ lv, uid, week, today }: { lv: LeagueView; uid: string; week: string; today: string }) {
   const m = lv.memberById.get(uid);
-  const w = lv.book.week(uid, week, today);
+  const watch = lv.book.wears(m, week, today);
+  const w = lv.book.week(uid, week, today, watch);
   return (
     <div className="card vs-card" style={{ textAlign: 'center' }}>
       <Avatar name={m?.name ?? ''} photo={m?.photoURL} size={60} seed={uid} />
       <h2 style={{ margin: '12px 0 4px' }}>Bye week</h2>
       <p className="hint" style={{ margin: 0 }}>
-        {m?.name ?? 'This player'} has no opponent this week. A bye is not a win or a loss, but the points still count toward the season average.
+        {m?.name ?? 'This player'} has no opponent this week. A bye is not a win or a loss, but food, workout and bonus points still count toward the season average.
       </p>
       <div className="big-num num" style={{ marginTop: 14 }}>
         <AnimatedNumber value={w.score} decimals={1} />
       </div>
-      <div className="vs-of">/ {DAY_MAX} pts</div>
+      <div className="vs-of">/ {dayMax(watch)} pts</div>
     </div>
   );
 }
@@ -294,8 +297,9 @@ function LeagueMatchups({ lv, pairs, week, today, uid, onOpen }: { lv: LeagueVie
       {sorted.map((p) => {
         const a = lv.memberById.get(p.a);
         const b = p.b ? lv.memberById.get(p.b) : undefined;
-        const sa = lv.book.week(p.a, week, today).score;
-        const sb = p.b ? lv.book.week(p.b, week, today).score : 0;
+        const watch = p.b ? lv.book.watchCounts(a, b, week, today) : lv.book.wears(a, week, today);
+        const sa = lv.book.week(p.a, week, today, watch).score;
+        const sb = p.b ? lv.book.week(p.b, week, today, watch).score : 0;
         return (
           <button key={p.a + (p.b ?? 'bye')} className="card mini-match" onClick={() => onOpen(p)}>
             <span className="p">
@@ -322,17 +326,15 @@ function LeagueMatchups({ lv, pairs, week, today, uid, onOpen }: { lv: LeagueVie
   );
 }
 
-/** Whether watch points count in this matchup (only if both players wear a watch). */
-function WatchRule({ a, b }: { a?: Member; b?: Member }) {
+/** Says whether this matchup is out of 200 or 134, and why. */
+function WatchRule({ a, b, aWears, bWears }: { a?: Member; b?: Member; aWears: boolean; bWears: boolean }) {
   if (!a || !b) return null;
-  const on = watchPointsCount(a.watch, b.watch);
-  const missing = [a, b].filter((m) => !m.watch).map((m) => m.name.split(' ')[0]);
+  const missing = [...(aWears ? [] : [a]), ...(bWears ? [] : [b])].map((m) => m.name.split(' ')[0]);
   return (
     <div className="label" style={{ textAlign: 'center', marginTop: 12 }}>
-      ⌚{' '}
-      {on
-        ? 'You both have a watch: sleep, steps and calories burned will count here once they turn on.'
-        : `${missing.join(' and ')} ${missing.length > 1 ? "don't" : "doesn't"} have a watch: no-watch points only.`}
+      {missing.length === 0
+        ? `⌚ Both have a watch: ${WATCH_MAX} watch points count, so days are out of ${dayMax(true)}.`
+        : `⌚ ${missing.join(' and ')} ${missing.length > 1 ? "don't" : "doesn't"} have a watch: the ${WATCH_MAX} watch points are off, so days are out of ${dayMax(false)}.`}
     </div>
   );
 }

@@ -50,16 +50,18 @@ service cloud.firestore {
     // ------------------------------------------------------------- scoring
     // Same for every goal (src/scoring/scoring.ts CATEGORY_MAXES).
     function maxes(goal) {
-      return { 'cal': 48, 'pro': 26, 'str': 42, 'car': 44 };
+      return { 'cal': 37, 'pro': 20, 'str': 32, 'car': 34 };
     }
     function isGoal(g) { return g in ['build', 'lose', 'balanced']; }
     function pts(v, max) { return v is number && v >= 0 && v <= max + 0.0001; }
     function validDay(p, m) {
       return p is map
-        && p.keys().hasOnly(['cal', 'pro', 'str', 'car', 'bon'])
+        && p.keys().hasOnly(['cal', 'pro', 'str', 'car', 'bon', 'wat'])
         && p.keys().hasAll(['cal', 'pro', 'str', 'car', 'bon'])
         && pts(p.cal, m.cal) && pts(p.pro, m.pro) && pts(p.str, m.str)
-        && pts(p.car, m.car) && pts(p.bon, 15);
+        && pts(p.car, m.car) && pts(p.bon, 11)
+        // watch points: one combined number, so sleep itself is never shared
+        && pts(p.get('wat', 0), 66);
     }
     function inWeek(d, week) {
       return isDateStr(d) && utcMidnight(d) >= utcMidnight(week)
@@ -279,7 +281,11 @@ service cloud.firestore {
               : (rest != before.get('restDays', []) || d.goal != before.goal || d.goalFrom != before.goalFrom);
           return docId == me() + '_' + d.week
             && d.uid == me()
-            && d.keys().hasOnly(['uid', 'week', 'goal', 'goalFrom', 'days', 'restDays', 'lastDate', 'updatedAt'])
+            && d.keys().hasOnly(['uid', 'week', 'goal', 'goalFrom', 'days', 'restDays', 'lastDate', 'updatedAt', 'watch'])
+            // wearing a watch: set once per week, never changed after, so results can't be rewritten
+            && d.get('watch', false) is bool
+            && (d.get('watch', null) == before.get('watch', null)
+                || (!('watch' in before) && request.time < dayStart(d.week) + duration.value(7, 'd')))
             && isMonday(d.week)
             && (isNew || (d.week == before.week && d.uid == before.uid))
             // goal must be one this player really had (goal changes only start on Mondays)

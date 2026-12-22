@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
-import { CATEGORY_MAXES, clampDay, dayPoints, type DayPoints, type Goal, type Targets } from '../scoring/scoring';
+import { CATEGORY_MAXES, clampDay, WATCH_MAX, dayPoints, watchPoints, type DayPoints, type Goal, type Targets } from '../scoring/scoring';
 import { roundRobin, shuffle } from '../lib/league';
 import { addDays, currentMonday, mondayOf, nextMonday, torontoDate, weekDates } from '../lib/time';
 import { AppContext } from './AppContext';
@@ -52,7 +52,7 @@ function fakeDay(r: () => number, goal: Goal, skill: number, isRest: boolean, fr
   const f = () => Math.max(0, Math.min(1, (skill + (r() - 0.5) * 0.5) * fraction));
   const missed = r() < 0.06; // the occasional unlogged day
   if (missed) return { cal: 0, pro: 0, str: 0, car: 0, bon: 0 };
-  const bonus = [5, 4, 3, 3].reduce((s, b) => s + (r() < skill * 0.7 * fraction ? b : 0), 0);
+  const bonus = [4, 3, 2, 2].reduce((s, b) => s + (r() < skill * 0.7 * fraction ? b : 0), 0);
   return clampDay(
     {
       cal: m.cal * f(),
@@ -60,6 +60,7 @@ function fakeDay(r: () => number, goal: Goal, skill: number, isRest: boolean, fr
       str: isRest ? 0 : m.str * (r() < 0.25 ? 1 : f()),
       car: isRest ? 0 : m.car * f(),
       bon: bonus,
+      wat: WATCH_MAX * f(),
     },
     goal,
   );
@@ -216,12 +217,12 @@ function buildDemo(): AppState {
         if (p.uid === ME && d >= addDays(today, -14)) {
           const dayFoods = foods.filter((f) => f.date === d);
           const dayWorkouts = workouts.filter((x) => x.date === d);
-          days[d] = dayPoints(dayFoods, dayWorkouts, p.goal, MY_TARGETS);
+          days[d] = { ...dayPoints(dayFoods, dayWorkouts, p.goal, MY_TARGETS), wat: watchPoints(daily.find((x) => x.date === d)) };
         } else {
           days[d] = fakeDay(r, p.goal, p.skill, restDays.includes(i), d === today ? dayFraction : 1);
         }
       }
-      scores.push({ uid: p.uid, week: w, goal: p.goal, goalFrom: seasonStart, days, restDays: p.uid === ME ? [] : restDays });
+      scores.push({ uid: p.uid, week: w, goal: p.goal, goalFrom: seasonStart, days, restDays: p.uid === ME ? [] : restDays, watch: members.find((m) => m.uid === p.uid)?.watch === true });
     }
   }
 
@@ -231,7 +232,7 @@ function buildDemo(): AppState {
     ['p2', 'Perfect day yesterday. Gold ring hits different', 20],
     ['p3', 'Rest day today, legs are done', 8],
     [ME, 'Locked in. Sauna + cold plunge tonight for the bonus', 3],
-    ['p5', 'Who is up for a group walk Saturday? Free 5 pts', 1],
+    ['p5', 'Who is up for a group walk Saturday? Free 4 pts', 1],
   ];
   const messages: ChatMessage[] = lines.map(([uid, text, hoursAgo], i) => ({ id: `m${i}`, uid, text, createdAt: Date.now() - hoursAgo * 3600000 }));
 
@@ -361,14 +362,14 @@ export function DemoProvider({ children, onExit }: { children: ReactNode; onExit
           };
         });
       },
-      writeDayPoints(date, points, goal, goalFrom) {
+      writeDayPoints(date, points, goal, goalFrom, watch) {
         const week = mondayOf(date);
         set((s) => {
           const exists = s.scores.some((x) => x.uid === ME && x.week === week);
           return {
             scores: exists
-              ? s.scores.map((x) => (x.uid === ME && x.week === week ? { ...x, days: { ...x.days, [date]: points } } : x))
-              : [...s.scores, { uid: ME, week, goal, goalFrom, days: { [date]: points }, restDays: [] }],
+              ? s.scores.map((x) => (x.uid === ME && x.week === week ? { ...x, watch, days: { ...x.days, [date]: points } } : x))
+              : [...s.scores, { uid: ME, week, goal, goalFrom, days: { [date]: points }, restDays: [], watch }],
           };
         });
       },

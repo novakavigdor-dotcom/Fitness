@@ -2,7 +2,8 @@
  * Fitness numbers: all-day stats from the watch, daily and weekly roll-ups,
  * streaks and formatting. Pure functions, no network or clocks.
  *
- * Nothing here affects league points: points still come only from scoring.ts.
+ * Points come only from scoring.ts, which turns sleep, steps and calories
+ * burned into watch points.
  */
 import type { WorkoutStats } from './strava';
 import { addDays } from './time';

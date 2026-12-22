@@ -6,7 +6,7 @@ import { myDayPoints } from './derived';
 import type { Actions, AppState } from './types';
 
 const same = (a: DayPoints, b: DayPoints) =>
-  (['cal', 'pro', 'str', 'car', 'bon'] as const).every((k) => Math.abs(a[k] - b[k]) < 1e-6);
+  (['cal', 'pro', 'str', 'car', 'bon', 'wat'] as const).every((k) => Math.abs((a[k] ?? 0) - (b[k] ?? 0)) < 1e-6);
 
 /**
  * Keeps my shared daily points in step with my private logs.
@@ -27,13 +27,17 @@ export function useScoreSync(state: AppState, actions: Actions) {
       const g = doc ? { goal: doc.goal, from: doc.goalFrom } : memberGoalFor(me, week);
       if (!g) continue;
       const { points } = myDayPoints(state, date);
-      const clamped = clampDay(points, g.goal);
       const stored = doc?.days[date];
-      if (stored ? same(stored, clamped) : clamped.cal + clamped.pro + clamped.str + clamped.car + clamped.bon === 0) continue;
+      // The week's first saved day locks in whether I wear a watch this week.
+      const watch = doc?.watch ?? state.profile.hasWatch === true;
+      // No watch stats loaded for this day: keep what's saved instead of wiping it.
+      const wat = !watch ? 0 : state.daily.some((d) => d.date === date) ? points.wat : stored?.wat ?? 0;
+      const clamped = clampDay({ ...points, wat }, g.goal);
+      if (stored ? same(stored, clamped) : clamped.cal + clamped.pro + clamped.str + clamped.car + clamped.bon + (clamped.wat ?? 0) === 0) continue;
       const key = `${date}:${JSON.stringify(clamped)}`;
       if (lastSent.current.get(date) === key) continue; // already queued
       lastSent.current.set(date, key);
-      actions.writeDayPoints(date, clamped, g.goal, g.from);
+      actions.writeDayPoints(date, clamped, g.goal, g.from, watch);
     }
   }, [state, actions]);
 }

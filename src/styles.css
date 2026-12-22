@@ -1909,3 +1909,15 @@ button.link {
   clip: rect(0, 0, 0, 0);
   border: 0;
 }
+
+.watch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.watch-row.off {
+  opacity: 0.45;
+}
