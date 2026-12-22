@@ -1951,3 +1951,58 @@ button.link {
     transform: rotate(360deg);
   }
 }
+
+/* ------------------------------------------------------ points breakdown */
+.points-open {
+  display: block;
+  margin: -4px auto 16px;
+}
+.points-total {
+  font-size: 40px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  text-align: center;
+  margin-bottom: 14px;
+}
+.points-total small {
+  font-size: 16px;
+  color: var(--label);
+  letter-spacing: 0;
+}
+.points-best {
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  margin-bottom: 6px;
+}
+.points-row {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+}
+.points-head,
+.points-step {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.points-step {
+  margin-top: 8px;
+  font-size: 15px;
+  color: var(--text-2);
+}
+.points-step .plus {
+  color: var(--accent-2);
+  font-weight: 800;
+  white-space: nowrap;
+}
+.points-full {
+  margin-top: 6px;
+  color: var(--green);
+  font-size: 14px;
+  font-weight: 700;
+}
+.points-row .hint {
+  margin-top: 6px;
+}

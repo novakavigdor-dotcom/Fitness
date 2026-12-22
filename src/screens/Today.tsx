@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { BONUS_MAX, BONUS_POINTS, CARDIO_LEVELS, CATEGORY_MAXES, STRENGTH_LEVELS, WATCH_LEVELS, WATCH_MAX, dayMax, levelsMax, fmtPts, isPerfectDay, watchParts, type BonusType, type Level, type WatchPart } from '../scoring/scoring';
 import { AnimatedNumber, Avatar, Bar, Ring } from '../components/ui';
 import {
@@ -17,6 +17,7 @@ import { logsFor, myDayPoints, useMyWeek, useNow } from '../data/derived';
 import { editableDates, mondayOf, prettyDate, weekdayIndex } from '../lib/time';
 import type { FoodEntry, WorkoutEntry } from '../data/types';
 import { FoodSheet, WORKOUT_LABEL, WorkoutSheet } from './LogSheets';
+import { PointsSheet } from './PointsSheet';
 
 const n = (x: number) => Math.round(x).toLocaleString('en-US');
 
@@ -25,7 +26,9 @@ export function Today() {
   const { today, now } = useNow();
   const editable = editableDates(now);
   const [date, setDate] = useState(today);
-  const [sheet, setSheet] = useState<null | { kind: 'food' | 'workout'; food?: FoodEntry; workout?: WorkoutEntry }>(null);
+  const [sheet, setSheet] = useState<null | { kind: 'food' | 'workout' | 'points'; food?: FoodEntry; workout?: WorkoutEntry }>(null);
+
+  const closeSheet = useCallback(() => setSheet(null), []);
 
   // Midnight / noon roll-over: fall back to today if the chosen day locks.
   useEffect(() => {
@@ -101,7 +104,7 @@ export function Today() {
         </div>
       )}
 
-      <div className={`hero-ring ${perfect ? 'perfect' : ''}`}>
+      <div className={`hero-ring ${perfect ? 'perfect' : ''}`} onClick={() => setSheet({ kind: 'points' })}>
         <Ring size={264} stroke={20} value={total} max={max} gold={perfect} />
         <div className="ring-center">
           <div className="label-caps" style={perfect ? { color: 'var(--gold)' } : undefined}>
@@ -114,6 +117,9 @@ export function Today() {
           <div className="ring-max num">/ {max} pts</div>
         </div>
       </div>
+      <button className="chip points-open" onClick={() => setSheet({ kind: 'points' })}>
+        See your points and how to get more
+      </button>
       {week.watch.mine && !week.watch.counts && (
         <p className="hint" style={{ textAlign: 'center', margin: '-6px 0 16px' }}>
           ⌚ Watch points are off this week: {week.watch.opponent?.name.split(' ')[0] ?? 'your opponent'} has no watch.
@@ -286,6 +292,17 @@ export function Today() {
         </p>
       </div>
 
+      {sheet?.kind === 'points' && (
+        <PointsSheet
+          input={{ foods, workouts, goal, targets, effective, isRest, isToday: date === today, watchCounts: week.watch.counts, watchStats }}
+          watchOff={
+            week.watch.mine
+              ? `Watch points are off this week: ${week.watch.opponent?.name.split(' ')[0] ?? 'your opponent'} has no watch.`
+              : 'Got a watch? Turn it on in Profile to earn points for sleep, steps and calories burned.'
+          }
+          onClose={closeSheet}
+        />
+      )}
       {sheet?.kind === 'food' && <FoodSheet date={date} edit={sheet.food} onClose={() => setSheet(null)} />}
       {sheet?.kind === 'workout' && <WorkoutSheet date={date} edit={sheet.workout} onClose={() => setSheet(null)} />}
     </div>

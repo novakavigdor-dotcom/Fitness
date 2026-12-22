@@ -289,6 +289,7 @@ All scoring lives in one pure file, `src/scoring/scoring.ts`, with tests in `src
 - **Protein:** up to 20, in proportion to your target.
 - **Bonus:** walk 4, stretching or arm care 3, sauna 2, cold plunge 2. Each counts once a day.
 - **Watch:** sleep 6 h +3, 7 h +4, 8 h +5; deep sleep 1 h +3; REM 1 h +2; steps 5,000 +3, 10,000 +4, 15,000 +8; total calories burned 1,000 +6, 2,000 +12, 3,500 +16. Counts only in a matchup where both players have a watch; otherwise the matchup is out of 134. Season averages leave it out. A no can become a yes during the week; a yes stays for that week, and past weeks never change.
+- **Points breakdown:** tap the score ring on Today to see where every point came from and what adds more.
 - **Rest days:** up to 2 a week, chosen before the week starts. Strength and cardio on a rest day = your average from that week's training days.
 - **Weeks** run Monday to Sunday, Toronto time. The live score is the average of the days so far; the final score is the average of all 7 days.
 

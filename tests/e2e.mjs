@@ -418,6 +418,14 @@ try {
   await alice.getByRole('link', { name: 'Today' }).click();
   await alice.getByText('/ 200 pts').first().waitFor({ timeout: 10000 });
   ok(true, "Alice's day is now out of 200");
+  await alice.getByRole('button', { name: /See your points/ }).click();
+  const pts = alice.getByRole('dialog', { name: "Today's points" });
+  await pts.waitFor();
+  const rowPts = await pts.locator('.points-head .metric-pts').allTextContents();
+  const rowSum = rowPts.reduce((s, t) => s + parseFloat(t), 0);
+  const shown = parseFloat(await pts.locator('.points-total').textContent());
+  ok(rowPts.length === 10 && Math.abs(rowSum - shown) < 0.6, `the points breakdown adds up (${rowSum.toFixed(1)} vs ${shown})`);
+  await pts.getByRole('button', { name: 'Close' }).click();
   await alice.getByRole('link', { name: 'Fitness' }).click();
 
   await bob.getByRole('link', { name: 'League' }).click();
