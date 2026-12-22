@@ -48,7 +48,7 @@ export interface WorkoutEntry {
   muscles?: string[];
   createdAt: number;
   /** Where it came from (missing = typed in by hand). */
-  source?: 'manual' | 'strava';
+  source?: 'manual' | 'strava' | 'fitbit';
   /** Strava activity id, for "View on Strava". */
   extId?: string;
   /** Activity name from Strava. */

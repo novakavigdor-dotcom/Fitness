@@ -1,7 +1,7 @@
 /** Watch sync (Strava): shared types and the hook screens use. No Firebase here. */
 import { createContext, useContext } from 'react';
 
-export type StravaError = 'reconnect' | 'server' | 'rate_limited' | 'network' | null;
+export type StravaError = 'reconnect' | 'blocked' | 'server' | 'rate_limited' | 'network' | null;
 
 export interface StravaView {
   /** The real app with Strava set up. False in the demo and when keys are missing. */

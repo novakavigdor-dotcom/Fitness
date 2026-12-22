@@ -230,6 +230,9 @@ export function WorkoutSheet({ date, edit, onClose }: { date: string; edit?: Wor
   return (
     <Sheet title={edit ? 'Edit workout' : 'Log workout'} onClose={onClose}>
       <div className="stack">
+        {edit?.source === 'fitbit' && (
+          <span className="label">From Fitbit{edit.title ? ` · ${edit.title}` : ''}</span>
+        )}
         {edit?.source === 'strava' && (
           <div className="row" style={{ justifyContent: 'space-between', gap: 8 }}>
             <span className="label" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>

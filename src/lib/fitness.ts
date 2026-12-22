@@ -267,7 +267,7 @@ export function fmtPace(kmh: number): string {
   return `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')} /km`;
 }
 
-const PACE_SPORTS = /run|walk|hike/i;
+const PACE_SPORTS = /run|walk|hik/i;
 /** Running and walking show pace; everything else shows speed. */
 export function speedLabel(sport: string | undefined, kmh: number): { label: string; value: string } {
   if (sport && PACE_SPORTS.test(sport)) return { label: 'Pace', value: fmtPace(kmh) };

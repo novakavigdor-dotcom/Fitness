@@ -340,6 +340,7 @@ function WorkoutDetail({ w }: { w: WorkoutEntry }) {
           <div style={{ fontWeight: 800 }}>
             {w.title || WORKOUT_LABEL[w.type]}
             {w.source === 'strava' && <span className="tag-strava">Strava</span>}
+            {w.source === 'fitbit' && <span className="tag-fitbit">Fitbit</span>}
           </div>
           <div className="label">
             {WORKOUT_LABEL[w.type]}

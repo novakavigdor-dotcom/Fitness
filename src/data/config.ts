@@ -25,6 +25,10 @@ export const missingFirebaseKeys = (
 export const stravaClientId = (import.meta.env.VITE_STRAVA_CLIENT_ID as string | undefined)?.trim() || '';
 export const stravaConfigured = /^\d+$/.test(stravaClientId);
 
-/** Fitbit's public app id. Without it the Fitbit card stays hidden. */
+/**
+ * Fitbit runs through Google's Health API now, so this is a Google OAuth client
+ * id (…apps.googleusercontent.com). Public, like the Firebase keys. Without it
+ * the Fitbit card says it isn't set up.
+ */
 export const fitbitClientId = (import.meta.env.VITE_FITBIT_CLIENT_ID as string | undefined)?.trim() || '';
-export const fitbitConfigured = /^[A-Z0-9]{4,12}$/i.test(fitbitClientId);
+export const fitbitConfigured = /^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(fitbitClientId);

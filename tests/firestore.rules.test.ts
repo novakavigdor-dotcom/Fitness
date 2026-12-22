@@ -178,6 +178,15 @@ describe('watch sync (Strava)', () => {
     await assertFails(setDoc(doc(alice, 'users', 'alice', 'workouts', 'strava_old'), w(addDays(TODAY, -3))));
   });
 
+  it('a Fitbit workout can be saved like a Strava one; unknown sources cannot', async () => {
+    const alice = db('alice');
+    const w = { date: TODAY, type: 'strength', minutes: 45, effort: 'hard', createdAt: 1, source: 'fitbit', extId: '8812345', title: 'Weights', stats: { sport: 'STRENGTH_TRAINING', avgHr: 132, calories: 300 } };
+    await assertSucceeds(setDoc(doc(alice, 'users', 'alice', 'workouts', 'fitbit_8812345'), w));
+    await assertSucceeds(setDoc(doc(alice, 'users', 'alice', 'integrations', 'fitbit'), { accessToken: 'a', refreshToken: 'r', expiresAt: 1, seen: ['8812345'], maxHrSeen: 171 }));
+    await assertFails(setDoc(doc(alice, 'users', 'alice', 'workouts', 'garmin_1'), { ...w, source: 'garmin' }));
+    await assertFails(getDoc(doc(db('bob'), 'users', 'alice', 'workouts', 'fitbit_8812345')));
+  });
+
   it('imported workouts cannot carry extra or bad data', async () => {
     const alice = db('alice');
     const base = { date: TODAY, type: 'cardio', minutes: 30, effort: 'medium', createdAt: 1 };

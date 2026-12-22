@@ -163,7 +163,7 @@ A web app can't read a watch directly, so there are three ways in. Use whichever
 | | Brings in | Works with |
 | --- | --- | --- |
 | **Strava** | Workouts, with every detail | Apple Watch, Garmin, Fitbit, Pixel, Samsung, Coros, Polar, Suunto… |
-| **Fitbit** | All-day stats + sleep, automatically | Fitbit and Pixel Watch |
+| **Fitbit** | Workouts + all-day stats + sleep, automatically | Fitbit and Pixel Watch |
 | **Apple Health Shortcut** | All-day stats + sleep, when you run it | iPhone + Apple Watch |
 
 Each card on the Fitness tab stays hidden or shows "not set up" until its part below is done.
@@ -206,30 +206,50 @@ Each player: **Fitness → Connections → Connect with Strava → Authorize**. 
 - Saved with each workout, privately: distance, pace or speed, average and max heart rate, calories, climb, cadence and power. **Maps, GPS and locations are stripped** by the function before they reach the app.
 - **Disconnect** on the Fitness tab (or in Strava → Settings → My Apps) removes access. Workouts already added stay; delete them like any log. Deleting your account disconnects Strava too.
 
-#### Fitbit / Pixel Watch (about 10 minutes, once by the admin)
+#### Fitbit / Pixel Watch (about 15 minutes, once by the admin)
 
-**A. Create a Fitbit app**
+Google turned off the old Fitbit developer API on November 2, 2026. Fitbit data now comes through Google's **Google Health API**, set up in **Google Cloud** (not on dev.fitbit.com). Each player signs in with the Google account their Fitbit app uses.
 
-1. Go to https://dev.fitbit.com/apps/new and sign in with the Google or Fitbit account you use for your watch.
-2. Fill in the form:
-   - **Application Name:** `Locked In`; **Description:** `Fantasy fitness league with friends`
-   - **Application Website URL**, **Organization Website URL**, **Terms of Service URL**, **Privacy Policy URL:** your Netlify address, e.g. `https://fitness-fantas.netlify.app`
-   - **Organization:** your name
-   - **OAuth 2.0 Application Type:** **Server**
-   - **Redirect URL:** your address + `/fitbit`, e.g. `https://fitness-fantas.netlify.app/fitbit`
-   - **Default Access Type:** **Read Only**
-3. Agree and **Register**. The next page shows an **OAuth 2.0 Client ID** (6 letters and numbers) and a **Client Secret**.
+Fitbit brings in **workouts that score points** (effort from heart rate) plus all the all-day stats and sleep. If a player also connects Strava, their workouts come from Strava only, so nothing counts twice.
 
-**B. Add two Netlify variables**
+**A. Make a separate Google Cloud project** (keep it apart from Firebase, so sign-in to the app is never affected)
+
+1. Go to https://console.cloud.google.com, click the project picker at the top → **New project**. Name: `Locked In Health` → **Create**, then select it.
+2. Go to **APIs & Services → Library**, search **Google Health API**, open it and click **Enable**.
+
+**B. Set up the sign-in screen**
+
+1. Go to **Google Auth Platform** (https://console.cloud.google.com/auth/overview) → **Get started**.
+2. **App name:** `Locked In`; **User support email:** yours → Next. **Audience:** **External** → Next. **Contact email:** yours → Next. Agree → **Create**.
+3. **Audience → Test users → Add users:** type the Google email of every player who'll connect a Fitbit (the one their Fitbit app is signed in with), including yours → **Save**. Leave the app in **Testing**.
+4. **Data access → Add or remove scopes:** paste these three, one per line, then **Update → Save**:
+   ```
+   https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly
+   https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.readonly
+   https://www.googleapis.com/auth/googlehealth.sleep.readonly
+   ```
+
+**C. Create the web client**
+
+1. **Clients → Create client.** **Application type:** Web application. **Name:** `Locked In web`.
+2. **Authorized redirect URIs → Add URI:** your address + `/fitbit`, e.g. `https://fitness-fantas.netlify.app/fitbit` → **Create**.
+3. Copy the **Client ID** (ends in `.apps.googleusercontent.com`) and the **Client secret**.
+
+**D. Add two Netlify variables**, then trigger a deploy
 
 | Key | Value | Secret? |
 | --- | ----- | ------- |
-| `VITE_FITBIT_CLIENT_ID` | the OAuth 2.0 Client ID | **No** |
-| `FITBIT_CLIENT_SECRET` | the Client Secret | **Yes**: tick "Contains secret values" |
+| `VITE_FITBIT_CLIENT_ID` | the Client ID | **No** |
+| `FITBIT_CLIENT_SECRET` | the Client secret | **Yes**: tick "Contains secret values" |
 
-Then trigger a deploy. Each player taps **Fitness → Connect Fitbit**. Locked In asks only for activity, heart rate, sleep, blood oxygen, breathing rate and cardio fitness: never location, weight or profile. Stats refresh when the app opens and every 20 minutes while it's open.
+**E. Connect.** Each player: **Fitness → Connect Fitbit**, pick their Google account, tick every box, **Continue**. Google shows "Google hasn't verified this app": that's expected for a private app; tap **Continue**.
 
-Google is moving Fitbit's developer API over to its own Google Health API. If Fitbit connect stops working one day, that move is the likely reason.
+Good to know:
+
+- **Only test users can connect.** Adding a new friend = add their email in step B3.
+- **Reconnect weekly.** Google makes apps in Testing sign in again every 7 days. When the card says "Reconnect", tap it. (Getting out of Testing needs Google's paid security review, which isn't worth it for a friends' league.)
+- If the card says **"Google turned this down"**: the player isn't a test user, or the Google Health API isn't enabled in step A2.
+- Locked In only reads activity, health metrics and sleep. It never asks for exercise GPS (location) or profile (birthday, weight).
 
 #### Apple Health Shortcut (no admin setup)
 

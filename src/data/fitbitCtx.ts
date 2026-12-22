@@ -15,8 +15,16 @@ export const FITBIT_PENDING_KEY = 'lockedin-fitbit-pending';
 export const HEALTH_PATH = '/health';
 export const HEALTH_PENDING_KEY = 'lockedin-health-pending';
 
-/** Only what the Fitness page shows. Never location, weight or profile (birthday). */
-export const FITBIT_SCOPES = 'activity heartrate sleep oxygen_saturation respiratory_rate cardio_fitness';
+/**
+ * Fitbit data now comes through Google's Health API. Read-only, and only what
+ * the Fitness page shows: never exercise GPS (location) or profile (birthday, weight).
+ */
+export const FITBIT_SCOPES = [
+  'https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly',
+  'https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.readonly',
+  'https://www.googleapis.com/auth/googlehealth.sleep.readonly',
+].join(' ');
+export const GOOGLE_AUTHORIZE_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 
 export interface PendingFitbit {
   code?: string;
@@ -62,7 +70,7 @@ function base64url(bytes: Uint8Array): string {
   return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-/** PKCE pair for Fitbit's sign-in. */
+/** PKCE pair for the Google sign-in. */
 export async function pkcePair(): Promise<{ verifier: string; challenge: string }> {
   const raw = new Uint8Array(48);
   crypto.getRandomValues(raw);
@@ -84,6 +92,7 @@ export async function fitbitCall<T>(body: Record<string, unknown>): Promise<T> {
   }
   if (r.ok) return (await r.json()) as T;
   if (r.status === 401) throw new Error('reconnect');
+  if (r.status === 403) throw new Error('blocked');
   if (r.status === 429) throw new Error('rate_limited');
   throw new Error('server');
 }

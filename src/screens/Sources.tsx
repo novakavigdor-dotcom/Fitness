@@ -12,6 +12,8 @@ const ERRORS: Record<string, (name: string) => string> = {
   rate_limited: (n) => `${n} is busy right now. Your numbers will come in on the next sync.`,
   network: (n) => `Couldn't reach ${n}. Check your signal and try again.`,
   server: (n) => `Couldn't sync with ${n} just now. Try again in a minute.`,
+  blocked: () =>
+    "Google turned this down. Ask your league admin to add your Google email as a test user in Google Cloud, then disconnect and connect again.",
 };
 
 function ConnectionCard({
@@ -143,11 +145,11 @@ export function FitbitCard() {
     <ConnectionCard
       name="Fitbit"
       view={useFitbit()}
-      blurb="All-day stats from a Fitbit or Pixel Watch: steps, calories burned, active minutes, sleep stages, resting heart rate, HRV, blood oxygen, breathing rate and VO2 max."
-      privacy="Locked In never asks Fitbit for your location, weight or profile."
+      blurb="Workouts that score points, plus all-day stats from a Fitbit or Pixel Watch: steps, calories burned, active minutes, sleep stages, resting heart rate, HRV, blood oxygen, breathing rate and VO2 max."
+      privacy="You sign in with Google (Fitbit now runs through Google). Locked In only reads activity, health and sleep: never your location, weight or profile. Strava connected too? Workouts come from Strava, so nothing counts twice."
       buttonClass="btn-fitbit"
       connectLabel="Connect Fitbit"
-      doneText={() => 'Fitbit synced'}
+      doneText={(n) => (n ? `Fitbit synced · ${n} workout${n === 1 ? '' : 's'} added` : 'Fitbit synced')}
     />
   );
 }

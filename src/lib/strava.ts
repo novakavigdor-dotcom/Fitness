@@ -55,7 +55,7 @@ export interface ImportedWorkout {
   minutes: number;
   effort: Effort;
   title: string;
-  source: 'strava';
+  source: 'strava' | 'fitbit';
   stats: WorkoutStats;
 }
 

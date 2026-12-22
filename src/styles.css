@@ -1838,3 +1838,17 @@ button.link {
 .fit-day-table .future {
   opacity: 0.35;
 }
+
+.tag-fitbit {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: #2bd4dc;
+  background: rgba(0, 176, 185, 0.14);
+  vertical-align: middle;
+}

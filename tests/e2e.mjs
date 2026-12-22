@@ -42,6 +42,7 @@ const vite = spawn('npx', ['vite', '--port', String(PORT), '--strictPort', '--ho
     VITE_FIREBASE_PROJECT_ID: PROJECT,
     VITE_FIREBASE_APP_ID: 'demo-app',
     VITE_STRAVA_CLIENT_ID: '99999',
+    VITE_FITBIT_CLIENT_ID: '123-test.apps.googleusercontent.com',
   },
   stdio: 'pipe',
   detached: true, // own process group, so we can stop npx and vite together
@@ -394,6 +395,77 @@ try {
   await alice.getByRole('button', { name: 'Disconnect', exact: true }).click();
   await alice.getByRole('button', { name: 'Connect with Strava' }).waitFor();
   ok(fnCalls.includes('deauthorize'), 'disconnecting also tells Strava to remove access');
+
+  // ---------------------------------------------------------- Fitbit (through Google's Health API)
+  console.log('Fitbit (with Google stood in for)');
+  const fitCalls = [];
+  let authUrl = null;
+  await alice.route('https://accounts.google.com/o/oauth2/v2/auth**', (route) => {
+    authUrl = new globalThis.URL(route.request().url());
+    route.fulfill({ status: 302, headers: { location: `${URL}/fitbit?state=${authUrl.searchParams.get('state')}&code=4/testcode` } });
+  });
+  await alice.route('**/.netlify/functions/fitbit', async (route) => {
+    const body = JSON.parse(route.request().postData() || '{}');
+    fitCalls.push(body);
+    const reply = (o) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(o) });
+    if (body.action === 'exchange') return reply({ accessToken: 'ya29', refreshToken: '1//r', expiresAt: Math.floor(Date.now() / 1000) + 3600 });
+    if (body.action === 'day') {
+      const today = body.date === torontoToday();
+      return reply({
+        date: body.date,
+        stats: today ? { steps: 12001, activeCal: 700, totalCal: 2400, exerciseMin: 61, restingHr: 52, sleepMin: 450 } : { steps: 8000 },
+        exercises: today
+          ? [
+              { id: 'w1', name: 'Weights', type: 'STRENGTH_TRAINING', seconds: 2700, avgHr: 150, calories: 300 },
+              { id: 'w2', name: 'Drive', type: 'DRIVING', seconds: 1800 },
+            ]
+          : [],
+      });
+    }
+    return reply({ ok: true });
+  });
+
+  await alice.getByRole('button', { name: 'Connect Fitbit' }).click();
+  await alice.getByText(/Fitbit connected · 1 workout added/).waitFor({ timeout: 20000 });
+  ok(
+    authUrl?.searchParams.get('access_type') === 'offline' &&
+      /googlehealth\.sleep\.readonly/.test(authUrl.searchParams.get('scope')) &&
+      !/location|profile/.test(authUrl.searchParams.get('scope')),
+    'Fitbit signs in with Google, read-only, never asking for location or profile',
+  );
+  ok(fitCalls.find((c) => c.action === 'exchange')?.verifier?.length > 40, 'the sign-in is protected with PKCE');
+  ok(true, 'Fitbit connected: the strength workout came in, the drive was skipped');
+
+  await alice.getByRole('link', { name: 'Today' }).click();
+  await alice.locator('.tag-fitbit').first().waitFor();
+  let aliceStr = null;
+  for (let i = 0; i < 40; i++) {
+    aliceStr = await alice.evaluate(
+      async ([lid, uid, week, day]) => {
+        const t = await window.__test.token();
+        const r = await fetch(
+          `http://127.0.0.1:8080/v1/projects/demo-lockedin/databases/(default)/documents/leagues/${lid}/scores/${uid}_${week}`,
+          { headers: { Authorization: `Bearer ${t}` } },
+        );
+        const d = (await r.json()).fields?.days?.mapValue?.fields?.[day]?.mapValue?.fields;
+        return Number(d?.str?.integerValue ?? d?.str?.doubleValue ?? 0);
+      },
+      [leagueId, aliceUid, mondayOf(torontoToday()), torontoToday()],
+    );
+    if (aliceStr > 0) break;
+    await alice.waitForTimeout(250);
+  }
+  ok(aliceStr > 0, `the Fitbit workout scores strength points (${aliceStr})`);
+
+  await alice.getByRole('link', { name: 'Fitness' }).click();
+  await alice.getByText('12,001').first().waitFor({ timeout: 10000 });
+  ok(true, "Fitbit's all-day numbers show on the Fitness tab");
+  if (process.env.E2E_SHOTS) await alice.screenshot({ path: `${process.env.E2E_SHOTS}/fitbit.png`, fullPage: true });
+
+  await alice.getByRole('button', { name: 'Disconnect Fitbit' }).click();
+  await alice.getByRole('button', { name: 'Disconnect', exact: true }).click();
+  await alice.getByRole('button', { name: 'Connect Fitbit' }).waitFor();
+  ok(fitCalls.some((c) => c.action === 'revoke'), 'disconnecting also revokes Google access');
 } catch (e) {
   console.error(e);
   failures++;

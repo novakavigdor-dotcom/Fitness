@@ -112,7 +112,7 @@ service cloud.firestore {
         }
         function validWorkout(w) {
           return w.keys().hasOnly(['date', 'type', 'minutes', 'effort', 'muscles', 'createdAt', 'source', 'extId', 'title', 'stats'])
-            && w.get('source', 'manual') in ['manual', 'strava']
+            && w.get('source', 'manual') in ['manual', 'strava', 'fitbit']
             && w.get('extId', '') is string && w.get('extId', '').size() <= 30
             && w.get('title', '') is string && w.get('title', '').size() <= 80
             && validStats(w.get('stats', {}))

@@ -1,16 +1,19 @@
 /**
- * All-day stats from Fitbit / Pixel Watch (real app only).
+ * Fitbit / Pixel Watch through Google's Health API (real app only).
  *
  * The connection lives at users/{uid}/integrations/fitbit (only the player can
- * read it). Each sync saves today's and yesterday's numbers to the player's
- * private users/{uid}/daily. Nothing here changes league points.
+ * read it). Each sync saves today's and yesterday's all-day numbers to the
+ * player's private users/{uid}/daily, and adds new workouts, which score like
+ * any other. If Strava is connected too, workouts come from Strava only, so
+ * nothing counts twice.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { deleteDoc, doc, onSnapshot, setDoc, updateDoc } from 'firebase/firestore';
 import { useBanner } from '../components/Banner';
 import { cleanStats } from '../lib/fitness';
-import { needsRefresh } from '../lib/strava';
-import { addDays, torontoDate } from '../lib/time';
+import { highestAvgHr, pickHealthImports, type HealthExercise } from '../lib/healthWorkouts';
+import { mergeSeen, needsRefresh, referenceMaxHr } from '../lib/strava';
+import { addDays, editableDates, torontoDate } from '../lib/time';
 import { useApp } from './AppContext';
 import { fitbitClientId, fitbitConfigured } from './config';
 import { getFirebase } from './firebase';
@@ -19,12 +22,13 @@ import {
   FITBIT_PENDING_KEY,
   FITBIT_SCOPES,
   FitbitContext,
+  GOOGLE_AUTHORIZE_URL,
   fitbitCall,
   pkcePair,
   type ConnectionView,
   type PendingFitbit,
 } from './fitbitCtx';
-import type { StravaError } from './stravaCtx';
+import { useStrava, type StravaError } from './stravaCtx';
 
 interface Conn {
   accessToken: string;
@@ -33,22 +37,35 @@ interface Conn {
   lastSync?: number;
   connectedAt?: number;
   lastError?: StravaError;
+  seen?: string[];
+  maxHrSeen?: number;
 }
 
 interface Tokens {
   accessToken: string;
-  refreshToken: string;
+  /** Google only sends one when the player first connects. */
+  refreshToken?: string;
   expiresAt: number;
 }
 
+interface DayReply {
+  stats?: Record<string, number>;
+  exercises?: HealthExercise[];
+}
+
 const AUTO_SYNC_MS = 20 * 60 * 1000;
-const known: StravaError[] = ['reconnect', 'server', 'rate_limited', 'network'];
+const known: StravaError[] = ['reconnect', 'blocked', 'server', 'rate_limited', 'network'];
 
 export function FitbitProvider({ children }: { children: ReactNode }) {
   const { state, actions } = useApp();
   const banner = useBanner();
   const uid = state.authUser?.uid ?? '';
   const { db } = getFirebase();
+  const strava = useStrava();
+  const stravaOn = useRef(false);
+  stravaOn.current = strava.connected;
+  const maxHrRef = useRef<number | null | undefined>(state.profile?.maxHr);
+  maxHrRef.current = state.profile?.maxHr;
   const ref = useMemo(() => doc(db, 'users', uid, 'integrations', 'fitbit'), [db, uid]);
 
   const [conn, setConn] = useState<Conn | null | undefined>(undefined);
@@ -72,14 +89,14 @@ export function FitbitProvider({ children }: { children: ReactNode }) {
     [ref],
   );
 
-  /** Fitbit refresh tokens work once, so save the new pair straight away. */
+  /** Google access tokens last an hour; the refresh token stays the same. */
   const fresh = useCallback(
     async (c: Conn, force = false): Promise<Conn> => {
       if (!force && !needsRefresh(c.expiresAt, Date.now())) return c;
       const t = await fitbitCall<Tokens>({ action: 'refresh', refreshToken: c.refreshToken });
-      const next = { ...c, ...t };
+      const next = { ...c, accessToken: t.accessToken, refreshToken: t.refreshToken ?? c.refreshToken, expiresAt: t.expiresAt };
       connRef.current = next;
-      await updateDoc(ref, { accessToken: t.accessToken, refreshToken: t.refreshToken, expiresAt: t.expiresAt });
+      await updateDoc(ref, { accessToken: next.accessToken, refreshToken: next.refreshToken, expiresAt: next.expiresAt });
       return next;
     },
     [ref],
@@ -93,25 +110,42 @@ export function FitbitProvider({ children }: { children: ReactNode }) {
       try {
         let c = await fresh(start);
         const today = torontoDate();
-        let saved = 0;
+        const replies: { date: string; exercises: HealthExercise[] }[] = [];
         for (const date of [addDays(today, -1), today]) {
-          let reply: { stats: Record<string, number> };
+          let reply: DayReply;
           try {
-            reply = await fitbitCall({ action: 'day', accessToken: c.accessToken, date });
+            reply = await fitbitCall<DayReply>({ action: 'day', accessToken: c.accessToken, date });
           } catch (e) {
             if ((e as Error).message !== 'reconnect') throw e;
             c = await fresh(c, true); // token was cut short: refresh once and retry
-            reply = await fitbitCall({ action: 'day', accessToken: c.accessToken, date });
+            reply = await fitbitCall<DayReply>({ action: 'day', accessToken: c.accessToken, date });
           }
           const stats = cleanStats(reply.stats ?? {});
-          if (Object.keys(stats).length) {
-            await actions.saveDaily(date, 'fitbit', stats);
-            saved++;
-          }
+          if (Object.keys(stats).length) await actions.saveDaily(date, 'fitbit', stats);
+          replies.push({ date, exercises: Array.isArray(reply.exercises) ? reply.exercises : [] });
         }
+
+        // Workouts score points. With Strava connected they come from there instead.
+        const maxHrSeen = highestAvgHr(replies, c.maxHrSeen ?? 0);
+        let added = 0;
+        if (!stravaOn.current) {
+          const add = pickHealthImports(replies, c.seen ?? [], editableDates(), referenceMaxHr(maxHrRef.current ?? undefined, maxHrSeen));
+          const now = Date.now();
+          await Promise.all(
+            add.map(({ docId, ...w }, i) =>
+              setDoc(doc(db, 'users', uid, 'workouts', docId), { ...w, createdAt: now + i }).catch((e) =>
+                console.warn('Fitbit workout not saved', e),
+              ),
+            ),
+          );
+          added = add.length;
+          if (added) await updateDoc(ref, { seen: mergeSeen(c.seen ?? [], add.map((w) => w.extId)) });
+          if (added && quiet) banner({ text: `${added} workout${added === 1 ? '' : 's'} added from Fitbit` });
+        }
+        await updateDoc(ref, { maxHrSeen });
         await updateDoc(ref, { lastSync: Date.now(), lastError: null });
         setError(null);
-        return saved;
+        return added;
       } catch (e) {
         const msg = (e as Error).message as StravaError;
         const err: StravaError = known.includes(msg) ? msg : 'server';
@@ -124,7 +158,7 @@ export function FitbitProvider({ children }: { children: ReactNode }) {
         setSyncing(false);
       }
     },
-    [actions, fresh, ref],
+    [actions, banner, db, fresh, ref, uid],
   );
 
   // Finish connecting when Fitbit sends the player back.
@@ -156,16 +190,31 @@ export function FitbitProvider({ children }: { children: ReactNode }) {
           verifier,
           redirectUri: `${window.location.origin}${FITBIT_CALLBACK_PATH}`,
         });
-        const c: Conn = { ...t, connectedAt: Date.now(), lastSync: 0, lastError: null };
+        if (!t.refreshToken) throw new Error('server');
+        const c: Conn = {
+          accessToken: t.accessToken,
+          refreshToken: t.refreshToken,
+          expiresAt: t.expiresAt,
+          seen: [],
+          connectedAt: Date.now(),
+          lastSync: 0,
+          lastError: null,
+        };
         await setDoc(ref, c);
         connRef.current = c;
         setSyncing(false);
-        await sync(c, false);
-        banner({ text: 'Fitbit connected' });
+        const n = await sync(c, false);
+        banner({ text: n ? `Fitbit connected · ${n} workout${n === 1 ? '' : 's'} added` : 'Fitbit connected' });
       } catch (e) {
         setSyncing(false);
+        const m = (e as Error).message;
         banner({
-          text: (e as Error).message === 'network' ? 'No connection. Try connecting Fitbit again when online.' : 'Fitbit could not be connected. Try again.',
+          text:
+            m === 'network'
+              ? 'No connection. Try connecting Fitbit again when online.'
+              : m === 'blocked'
+                ? 'Google turned this down. Your league admin needs to add your Google email as a test user.'
+                : 'Fitbit could not be connected. Try again.',
         });
       }
     })();
@@ -198,19 +247,22 @@ export function FitbitProvider({ children }: { children: ReactNode }) {
       error,
       connect() {
         void pkcePair().then(({ verifier, challenge }) => {
-          // The verifier rides along in `state` because, on iPhone, Fitbit may send
+          // The verifier rides along in `state` because, on iPhone, Google may send
           // the player back to Safari instead of the installed app. The client
           // secret (kept on the server) is what protects the exchange.
           const q = new URLSearchParams({
             response_type: 'code',
             client_id: fitbitClientId,
             scope: FITBIT_SCOPES,
+            access_type: 'offline',
+            prompt: 'consent',
+            include_granted_scopes: 'true',
             code_challenge: challenge,
             code_challenge_method: 'S256',
             redirect_uri: `${window.location.origin}${FITBIT_CALLBACK_PATH}`,
             state: `${uid}.${verifier}`,
           });
-          window.location.assign(`https://www.fitbit.com/oauth2/authorize?${q}`);
+          window.location.assign(`${GOOGLE_AUTHORIZE_URL}?${q}`);
         });
       },
       async disconnect() {
