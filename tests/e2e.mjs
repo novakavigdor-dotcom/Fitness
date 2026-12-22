@@ -86,9 +86,8 @@ async function signUp(page, sub, name, goal) {
   await page.getByText(goal === 'Gain weight' ? 'No watch' : '⌚ Yes, I have a watch', { exact: true }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   const inputs = page.locator('input');
-  await inputs.nth(0).fill('2000');
-  await inputs.nth(1).fill('2400');
-  await inputs.nth(2).fill('150');
+  await inputs.nth(0).fill('2100');
+  await inputs.nth(1).fill('150');
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByText('Join your league').waitFor();
 }

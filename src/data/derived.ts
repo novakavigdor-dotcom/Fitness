@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CATEGORY_MAXES, DayPoints, ZERO_DAY, dayPoints, scoreWeek, watchPoints, type Goal, type Targets } from '../scoring/scoring';
+import { CATEGORY_MAXES, DayPoints, ZERO_DAY, dayPoints, scoreWeek, usesCalorieGoal, watchPoints, type Goal, type Targets } from '../scoring/scoring';
 import { ScoreBook, computeSeason, rankStandings, weekPairings, type PlayerSummary } from '../lib/league';
 import { addDays, editableDates, mondayOf, torontoDate, weekDates } from '../lib/time';
 
@@ -32,12 +32,13 @@ export function logsFor(state: AppState, date: string): { foods: FoodEntry[]; wo
 }
 
 /** Goal, targets and points for one of my days, computed from my private logs. */
-export function myDayPoints(state: AppState, date: string): { goal: Goal; targets: Targets; points: DayPoints } {
+export function myDayPoints(state: AppState, date: string): { goal: Goal; targets: Targets; byGoal: boolean; points: DayPoints } {
   const plan = planFor(state.profile, mondayOf(date));
   const goal = plan?.goal ?? 'balanced';
   const targets = plan?.targets ?? EMPTY_TARGETS;
   const { foods, workouts } = logsFor(state, date);
-  return { goal, targets, points: { ...dayPoints(foods, workouts, goal, targets), wat: watchPoints(state.daily.find((d) => d.date === date)) } };
+  const byGoal = usesCalorieGoal(mondayOf(date), targets);
+  return { goal, targets, byGoal, points: { ...dayPoints(foods, workouts, goal, targets, byGoal), wat: watchPoints(state.daily.find((d) => d.date === date)) } };
 }
 
 /**

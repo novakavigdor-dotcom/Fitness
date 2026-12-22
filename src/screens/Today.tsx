@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BONUS_MAX, BONUS_POINTS, CARDIO_LEVELS, CATEGORY_MAXES, STRENGTH_LEVELS, WATCH_LEVELS, WATCH_MAX, dayMax, levelsMax, fmtPts, isPerfectDay, watchParts, type BonusType, type Level, type WatchPart } from '../scoring/scoring';
+import { BONUS_MAX, BONUS_POINTS, CARDIO_LEVELS, CALORIE_GOAL_FROM, CALORIE_GOAL_SLACK, CATEGORY_MAXES, STRENGTH_LEVELS, WATCH_LEVELS, WATCH_MAX, calorieGoal, dayMax, levelsMax, fmtPts, isPerfectDay, watchParts, type BonusType, type Level, type WatchPart } from '../scoring/scoring';
 import { AnimatedNumber, Avatar, Bar, Ring } from '../components/ui';
 import {
   IconBonus,
@@ -14,6 +14,7 @@ import {
 } from '../components/icons';
 import { useApp } from '../data/AppContext';
 import { logsFor, myDayPoints, useMyWeek, useNow } from '../data/derived';
+import { planFor } from '../data/plan';
 import { editableDates, mondayOf, prettyDate, weekdayIndex } from '../lib/time';
 import type { FoodEntry, WorkoutEntry } from '../data/types';
 import { FoodSheet, WORKOUT_LABEL, WorkoutSheet } from './LogSheets';
@@ -36,7 +37,7 @@ export function Today() {
   }, [editable.join(), date, today]);
 
   const week = useMyWeek(mondayOf(date), today);
-  const { goal, targets } = myDayPoints(state, date);
+  const { goal, targets, byGoal } = myDayPoints(state, date);
   const effective = week.result.effective[date] ?? { cal: 0, pro: 0, str: 0, car: 0, bon: 0 };
   const total = week.result.totals[date] ?? 0;
   const max = dayMax(week.watch.counts);
@@ -66,12 +67,18 @@ export function Today() {
     return `${n(mins)} min · all levels hit`;
   };
 
+  // One goal, or (weeks before Dec 28, 2026) the old range.
+  const calFrom = byGoal ? calorieGoal(targets) : targets.calMin;
+  const calTo = !byGoal ? targets.calMax : goal === 'build' ? Infinity : calFrom * (1 + CALORIE_GOAL_SLACK);
   const calLine =
-    cal < targets.calMin
-      ? `${n(targets.calMin - cal)} cals to go`
-      : cal <= targets.calMax
-        ? 'In your calorie range'
-        : `${n(cal - targets.calMax)} cals over`;
+    cal < calFrom
+      ? `${n(calFrom - cal)} cals to go`
+      : cal <= calTo
+        ? byGoal
+          ? 'Calorie goal hit'
+          : 'In your calorie range'
+        : `${n(cal - (byGoal ? calFrom : calTo))} cals over`;
+  const nextTargets = today < CALORIE_GOAL_FROM ? planFor(state.profile, CALORIE_GOAL_FROM)?.targets : undefined;
 
   const me = state.profile!;
   const macro = me.macroTargets ?? {};
@@ -145,12 +152,17 @@ export function Today() {
             <div>
               <div className="metric-name">Calories</div>
               <div className="metric-detail num">
-                {n(cal)} of {n(targets.calMin)}–{n(targets.calMax)}
+                {n(cal)} of {byGoal ? n(calFrom) : `${n(targets.calMin)}–${n(targets.calMax)}`}
               </div>
-              <Bar value={cal} max={targets.calMin || 1} over={cal > targets.calMax && targets.calMax > 0} />
+              <Bar value={cal} max={calFrom || 1} over={calFrom > 0 && cal > calTo} />
             </div>
             <Pts v={effective.cal} max={maxes.cal} />
           </div>
+          {!byGoal && nextTargets && (
+            <p className="hint" style={{ margin: '0 0 10px' }}>
+              From Monday you get all 37 at your own goal: <b>{n(calorieGoal(nextTargets))} cal</b>. Not right? Change it in Profile before then.
+            </p>
+          )}
           <div className="metric">
             <span className="metric-icon">
               <IconProtein size={20} />
@@ -294,7 +306,7 @@ export function Today() {
 
       {sheet?.kind === 'points' && (
         <PointsSheet
-          input={{ foods, workouts, goal, targets, effective, isRest, isToday: date === today, watchCounts: week.watch.counts, watchStats }}
+          input={{ foods, workouts, goal, targets, byGoal, effective, isRest, isToday: date === today, watchCounts: week.watch.counts, watchStats }}
           watchOff={
             week.watch.mine
               ? `Watch points are off this week: ${week.watch.opponent?.name.split(' ')[0] ?? 'your opponent'} has no watch.`

@@ -35,7 +35,7 @@ const PLAYERS: { uid: string; name: string; goal: Goal; skill: number }[] = [
   { uid: 'p11', name: 'Nia Thompson', goal: 'lose', skill: 0.68 },
 ];
 
-const MY_TARGETS: Targets = { calMin: 2330, calMax: 2630, protein: 160, strengthMin: 60, cardioMin: 30 };
+const MY_TARGETS: Targets = { calMin: 2480, calMax: 2480, protein: 160, strengthMin: 60, cardioMin: 30 };
 
 const FOODS = [
   { name: 'Greek yogurt + berries', cal: 280, protein: 24, carbs: 30, fat: 6, fiber: 4 },

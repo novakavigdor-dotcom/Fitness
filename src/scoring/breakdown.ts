@@ -11,8 +11,11 @@ import {
   GAIN_CALORIE_LEVELS,
   STRENGTH_LEVELS,
   WATCH_LEVELS,
+  calorieGoal,
   caloriePoints,
   gainCaloriePoints,
+  goalCaloriePoints,
+  CALORIE_GOAL_SLACK,
   levelPoints,
   levelsMax,
   proteinPoints,
@@ -55,6 +58,8 @@ export interface BreakdownInput {
   workouts: WorkoutLike[];
   goal: Goal;
   targets: Targets;
+  /** Calories scored by the personal goal (false: a week under the old rules). */
+  byGoal: boolean;
   /** The day's final points, rest day average included. */
   effective: DayPoints;
   isRest: boolean;
@@ -115,6 +120,15 @@ function calorieRow(i: BreakdownInput): Row {
   const cal = i.foods.reduce((s, f) => s + f.cal, 0);
   const row = { key: 'cal' as const, label: 'Calories eaten', had: cal ? `${int(cal)} cal` : 'Nothing logged', pts: i.effective.cal, max };
   const add = (to: number, score: (c: number) => number): Step => ({ text: `${int(Math.ceil(to - cal))} ${cal ? 'more ' : ''}cal`, pts: score(to) - score(cal) });
+  if (i.byGoal) {
+    const g = calorieGoal(i.targets);
+    if (!g) return { ...row, more: [], note: 'Set your calorie goal in Profile to earn these.' };
+    row.had = `${int(cal)} of ${int(g)} cal`;
+    const score = (c: number) => goalCaloriePoints(c, g, i.goal, max);
+    if (cal < g) return { ...row, more: useful((g - cal > 700 ? [cal + 500, g] : [g]).map((to) => add(to, score))) };
+    if (i.goal === 'build' || cal <= g * (1 + CALORIE_GOAL_SLACK)) return { ...row, more: [] };
+    return { ...row, more: [], note: 'Over your goal. Points drop the further over you go.' };
+  }
   if (i.goal === 'build') return { ...row, more: useful(goals(cal, GAIN_CALORIE_LEVELS, 100).map((at) => add(at, gainCaloriePoints))) };
   const lo = Math.min(i.targets.calMin, i.targets.calMax) || i.targets.calMax;
   const hi = Math.max(i.targets.calMin, i.targets.calMax);

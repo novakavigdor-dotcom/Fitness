@@ -8,9 +8,9 @@ const make = (p: Partial<BreakdownInput> & { goal?: Goal } = {}): BreakdownInput
   const workouts = p.workouts ?? [];
   const goal = p.goal ?? 'build';
   return {
-    foods, workouts, goal, targets, isRest: false, isToday: true, watchCounts: false,
+    foods, workouts, goal, targets, isRest: false, isToday: true, byGoal: false, watchCounts: false,
     ...p,
-    effective: p.effective ?? { ...dayPoints(foods, workouts, goal, p.targets ?? targets), wat: watchPoints(p.watchStats) },
+    effective: p.effective ?? { ...dayPoints(foods, workouts, goal, p.targets ?? targets, p.byGoal ?? false), wat: watchPoints(p.watchStats) },
   };
 };
 const row = (i: BreakdownInput, k: RowKey) => breakdown(i).find((r) => r.key === k)!;
@@ -50,6 +50,16 @@ describe('points breakdown', () => {
     expect(r.more).toEqual([]);
     expect(r.note).toContain('Over your range');
     expect(row(make({ goal: 'lose', foods: [{ cal: 2600, protein: 0 }] }), 'cal').more).toEqual([]);
+  });
+
+  it('with a personal goal: steps lead to it, then stop', () => {
+    const i = make({ byGoal: true });
+    const r = row(i, 'cal');
+    expect(r.had).toBe('1,809 of 3,000 cal');
+    expect(r.more.map((m) => m.text)).toEqual(['500 more cal', '1,191 more cal']);
+    expect(r.pts + r.more[1].pts).toBeCloseTo(37);
+    expect(row(make({ byGoal: true, foods: [{ cal: 3600, protein: 0 }] }), 'cal').more).toEqual([]);
+    expect(row(make({ byGoal: true, goal: 'lose', foods: [{ cal: 3600, protein: 0 }] }), 'cal').note).toContain('Over your goal');
   });
 
   it('rest days have no training steps, yesterday has no steps to walk', () => {

@@ -285,7 +285,7 @@ All scoring lives in one pure file, `src/scoring/scoring.ts`, with tests in `src
 - A day is worth up to **200**: strength 32 + cardio 34 + calories 37 + protein 20 + bonus 11 (= 134), plus watch 66. Same for every goal.
 - **Levels stack:** every level you reach adds its points on top; between levels points rise evenly.
 - **Strength:** 30 min +6, 45 min +11, 60 min +15. **Cardio:** 15 min +6, 30 min +12, 60 min +16. Those are Hard; Medium earns 80%, Easy 60%. Same-day sessions add their minutes.
-- **Calories eaten:** Gain weight stacks 1,000 +3, 1,500 +4, 2,000 +5, 2,500 +6, 2,800 +8, 3,000 +11. Lose weight and Maintain get the full 37 inside their own range, in proportion below it, dropping to 0 at 30% over the top.
+- **Calories eaten:** each player enters the calories they want to eat a day. Reaching it = the full 37, in proportion below it. Gain weight never loses points for going over; Lose weight and Maintain keep the full 37 up to 5% over, then drop to 0 at 30% over. (Weeks before Dec 28, 2026 used ranges, and fixed levels for Gain weight.)
 - **Protein:** up to 20, in proportion to your target.
 - **Bonus:** walk 4, stretching or arm care 3, sauna 2, cold plunge 2. Each counts once a day.
 - **Watch:** sleep 6 h +3, 7 h +4, 8 h +5; deep sleep 1 h +3; REM 1 h +2; steps 5,000 +3, 10,000 +4, 15,000 +8; total calories burned 1,000 +6, 2,000 +12, 3,500 +16. Counts only in a matchup where both players have a watch; otherwise the matchup is out of 134. Season averages leave it out. A no can become a yes during the week; a yes stays for that week, and past weeks never change.

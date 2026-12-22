@@ -5,6 +5,7 @@ import {
   DAY_MAX,
   DayPoints,
   bonusPoints,
+  calorieGoal,
   caloriePoints,
   clampDay,
   dayPoints,
@@ -18,6 +19,8 @@ import {
   trainingPoints,
   levelPoints,
   gainCaloriePoints,
+  goalCaloriePoints,
+  usesCalorieGoal,
   STRENGTH_LEVELS,
   CARDIO_LEVELS,
   FULL_DAY_MAX,
@@ -171,6 +174,30 @@ describe('watch points', () => {
   });
 });
 
+describe('personal calorie goal', () => {
+  it('proportional below, full at the goal, for everyone', () => {
+    for (const g of ['build', 'lose', 'balanced'] as const) {
+      expect(goalCaloriePoints(1250, 2500, g, 37)).toBeCloseTo(18.5);
+      expect(goalCaloriePoints(2500, 2500, g, 37)).toBe(37);
+      expect(goalCaloriePoints(2600, 2500, g, 37)).toBe(37);
+      expect(goalCaloriePoints(2500, 0, g, 37)).toBe(0);
+      expect(goalCaloriePoints(NaN, 2500, g, 37)).toBe(0);
+    }
+  });
+  it('over the goal costs points only for lose and maintain', () => {
+    expect(goalCaloriePoints(4000, 2500, 'build', 37)).toBe(37);
+    expect(goalCaloriePoints(2937.5, 2500, 'lose', 37)).toBeCloseTo(18.5);
+    expect(goalCaloriePoints(3250, 2500, 'balanced', 37)).toBe(0);
+  });
+  it('an old range counts as its middle, and switches on the Monday', () => {
+    const range = { ...T, calMin: 2500, calMax: 3500 };
+    expect(calorieGoal(range)).toBe(3000);
+    expect(usesCalorieGoal('2026-12-21', range)).toBe(false);
+    expect(usesCalorieGoal('2026-12-28', range)).toBe(true);
+    expect(usesCalorieGoal('2026-12-21', { ...T, calMin: 2800, calMax: 2800 })).toBe(true);
+  });
+});
+
 describe('gain weight calories', () => {
   it('stack up to 37 at 3,000 cal', () => {
     expect(gainCaloriePoints(1000)).toBe(3);
@@ -205,7 +232,7 @@ describe('bonus', () => {
 describe('a whole day', () => {
   it('a perfect day is exactly 134', () => {
     const p = dayPoints(
-      [{ cal: 2400, protein: 170 }],
+      [{ cal: 2480, protein: 170 }],
       [
         { type: 'strength', minutes: 60, effort: 'hard' },
         { type: 'cardio', minutes: 60, effort: 'hard' },
@@ -229,13 +256,13 @@ describe('a whole day', () => {
     expect(p).toEqual({ cal: 37, pro: 20, str: 32, car: 34, bon: 0 });
   });
 
-  it('gain weight scores calories by levels, not by range', () => {
-    expect(dayPoints([{ cal: 2000, protein: 0 }], [], 'build', T).cal).toBe(12);
-    expect(dayPoints([{ cal: 2400, protein: 0 }], [], 'balanced', T).cal).toBe(37);
+  it('old weeks: gain weight scores calories by levels', () => {
+    expect(dayPoints([{ cal: 2000, protein: 0 }], [], 'build', T, false).cal).toBe(12);
+    expect(dayPoints([{ cal: 2400, protein: 0 }], [], 'balanced', T, false).cal).toBe(37);
   });
 
   it('sums food from several entries', () => {
-    const p = dayPoints([{ cal: 1200, protein: 80 }, { cal: 1200, protein: 80 }], [], 'lose', T);
+    const p = dayPoints([{ cal: 1240, protein: 80 }, { cal: 1240, protein: 80 }], [], 'lose', T);
     expect(p.cal).toBe(37);
     expect(p.pro).toBe(20);
   });
@@ -251,8 +278,8 @@ describe('a whole day', () => {
 
   it('does not round internally', () => {
     const p = dayPoints([{ cal: 1000, protein: 0 }], [], 'balanced', T);
-    expect(p.cal).toBeCloseTo((37 * 1000) / 2330, 10);
-    expect(fmtPts(p.cal)).toBe('16');
+    expect(p.cal).toBeCloseTo((37 * 1000) / 2480, 10);
+    expect(fmtPts(p.cal)).toBe('15');
     expect(fmtAvg(96.849)).toBe('96.8');
   });
 });

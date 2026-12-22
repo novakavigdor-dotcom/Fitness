@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { GOAL_LABEL, MAX_REST_DAYS, type Goal } from '../scoring/scoring';
+import { GOAL_LABEL, MAX_REST_DAYS, calorieGoal, type Goal } from '../scoring/scoring';
 import { Avatar, NumberField, Sheet } from '../components/ui';
 import { IconChevron, IconLock, IconStar } from '../components/icons';
 import { useBanner } from '../components/Banner';
@@ -57,13 +57,13 @@ export function Profile() {
           <div style={{ fontSize: 20, fontWeight: 800 }}>{current ? GOAL_LABEL[current.goal] : '—'}</div>
           {t && (
             <div className="grid-2" style={{ marginTop: 12 }}>
-              <Stat label="Calories" value={`${t.calMin.toLocaleString()}–${t.calMax.toLocaleString()}`} />
+              <Stat label="Calories" value={calorieGoal(t).toLocaleString()} />
               <Stat label="Protein" value={`${t.protein} g`} />
             </div>
           )}
           {pending && (
             <div className="pill blue" style={{ marginTop: 12 }}>
-              From {shortDate(pending.from)}: {GOAL_LABEL[pending.goal]}, {pending.targets.calMin.toLocaleString()}–{pending.targets.calMax.toLocaleString()} cal
+              From {shortDate(pending.from)}: {GOAL_LABEL[pending.goal]}, {calorieGoal(pending.targets).toLocaleString()} cal
             </div>
           )}
           <button className="btn btn-ghost btn-block" style={{ marginTop: 14 }} onClick={() => setSheet('plan')}>

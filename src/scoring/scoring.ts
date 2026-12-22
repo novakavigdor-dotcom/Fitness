@@ -18,9 +18,8 @@ export type BonusType = 'walk' | 'stretch' | 'sauna' | 'cold';
 export type WorkoutType = 'strength' | 'cardio' | BonusType;
 
 export interface Targets {
-  /** Bottom of the calorie range. */
+  /** Daily calorie goal: calMin and calMax hold the same number. Older plans have a range; see calorieGoal(). */
   calMin: number;
-  /** Top of the calorie range. */
   calMax: number;
   /** Protein target in grams. */
   protein: number;
@@ -86,7 +85,7 @@ export const CARDIO_LEVELS: Level[] = [
   { at: 60, pts: 16 },
 ];
 
-/** Calories eaten, Gain weight only. 3,000 cal = 37. */
+/** Old Gain weight calorie levels, used only for weeks before CALORIE_GOAL_FROM. */
 export const GAIN_CALORIE_LEVELS: Level[] = [
   { at: 1000, pts: 3 },
   { at: 1500, pts: 4 },
@@ -228,9 +227,44 @@ export function caloriePoints(calories: number, calMin: number, calMax: number, 
   return m * (1 - (cal - hi) / (limit - hi));
 }
 
-/** Gain weight: the more you eat, the more you earn, by stacking levels up to 3,000 cal. */
+/** Old Gain weight rule (weeks before CALORIE_GOAL_FROM): stacking levels up to 3,000 cal. */
 export function gainCaloriePoints(calories: number): number {
   return levelPoints(calories, GAIN_CALORIE_LEVELS);
+}
+
+/** The Monday everyone's calorie points moved from ranges and levels to one personal goal. */
+export const CALORIE_GOAL_FROM = '2026-12-28';
+
+/** Lose and Maintain keep full points up to 5% over their goal. */
+export const CALORIE_GOAL_SLACK = 0.05;
+
+/** The one daily calorie goal. A range from an older plan counts as its middle. */
+export function calorieGoal(t: Targets): number {
+  const lo = clean(t.calMin);
+  const hi = clean(t.calMax);
+  return Math.round(lo && hi ? (lo + hi) / 2 : lo || hi);
+}
+
+/** Does this week score calories by the personal goal? Plans saved as one number always do. */
+export function usesCalorieGoal(week: string, t: Targets): boolean {
+  return week >= CALORIE_GOAL_FROM || (clean(t.calMin) > 0 && t.calMin === t.calMax);
+}
+
+/**
+ * Calories against the player's own goal: in proportion up to it, full points at it.
+ * Gain weight stays full above it. Lose and Maintain stay full up to 5% over,
+ * then drop evenly to 0 at 30% over.
+ */
+export function goalCaloriePoints(calories: number, target: number, goal: Goal, max: number): number {
+  const c = clean(calories);
+  const t = clean(target);
+  const m = clean(max);
+  if (!t || !c || !m) return 0;
+  if (c <= t) return (m * c) / t;
+  const full = t * (1 + CALORIE_GOAL_SLACK);
+  const zero = t * (1 + CALORIE_OVER_LIMIT);
+  if (goal === 'build' || c <= full) return m;
+  return c >= zero ? 0 : (m * (zero - c)) / (zero - full);
 }
 
 /** Protein: in proportion up to the target, then capped. */
@@ -274,12 +308,14 @@ export function dayPoints(
   workouts: WorkoutLike[],
   goal: Goal,
   targets: Targets,
+  /** False only for weeks scored under the old range and level rules. */
+  byGoal = true,
 ): DayPoints {
   const maxes = CATEGORY_MAXES[goal];
   const calories = foods.reduce((s, f) => s + clean(f.cal), 0);
   const protein = foods.reduce((s, f) => s + clean(f.protein), 0);
   return {
-    cal: goal === 'build' ? gainCaloriePoints(calories) : caloriePoints(calories, targets.calMin, targets.calMax, maxes.cal),
+    cal: byGoal ? goalCaloriePoints(calories, calorieGoal(targets), goal, maxes.cal) : goal === 'build' ? gainCaloriePoints(calories) : caloriePoints(calories, targets.calMin, targets.calMax, maxes.cal),
     pro: proteinPoints(protein, targets.protein, maxes.pro),
     str: trainingPoints(workouts.filter((w) => w.type === 'strength'), STRENGTH_LEVELS),
     car: trainingPoints(workouts.filter((w) => w.type === 'cardio'), CARDIO_LEVELS),

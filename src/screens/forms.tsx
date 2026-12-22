@@ -1,13 +1,13 @@
 import { useState } from 'react';
-import { CATEGORY_MAXES, GOAL_LABEL, type Goal, type Targets } from '../scoring/scoring';
+import { CATEGORY_MAXES, GOAL_LABEL, calorieGoal, type Goal, type Targets } from '../scoring/scoring';
 import { IconCardio, IconProtein, IconStrength } from '../components/icons';
 import { NumberField } from '../components/ui';
 import { parseNum } from '../data/util';
 
 export const GOAL_INFO: Record<Goal, { blurb: string; Icon: typeof IconStrength }> = {
-  build: { blurb: 'Bulk up: the more you eat, the more calorie points, up to 3,000 cal.', Icon: IconStrength },
-  lose: { blurb: 'Cut: full calorie points for staying inside your own range.', Icon: IconCardio },
-  balanced: { blurb: 'Stay where you are: full calorie points for staying inside your own range.', Icon: IconProtein },
+  build: { blurb: 'Bulk up: full calorie points once you reach your own calorie goal.', Icon: IconStrength },
+  lose: { blurb: 'Cut: full calorie points for hitting your own calorie goal without going over.', Icon: IconCardio },
+  balanced: { blurb: 'Stay where you are: full calorie points for hitting your own calorie goal.', Icon: IconProtein },
 };
 
 export function GoalPicker({ value, onChange }: { value: Goal | null; onChange: (g: Goal) => void }) {
@@ -36,31 +36,27 @@ export function GoalPicker({ value, onChange }: { value: Goal | null; onChange: 
 }
 
 export interface TargetDraft {
-  calMin: string;
-  calMax: string;
+  calories: string;
   protein: string;
   strengthMin: string;
   cardioMin: string;
 }
 
 export const toDraft = (t?: Targets | null): TargetDraft => ({
-  calMin: t?.calMin ? String(t.calMin) : '',
-  calMax: t?.calMax ? String(t.calMax) : '',
+  calories: t && calorieGoal(t) ? String(calorieGoal(t)) : '',
   protein: t?.protein ? String(t.protein) : '',
   strengthMin: t?.strengthMin ? String(t.strengthMin) : '',
   cardioMin: t?.cardioMin ? String(t.cardioMin) : '',
 });
 
 export function parseTargets(d: TargetDraft, goal: Goal): { targets?: Targets; error?: string } {
-  const calMin = parseNum(d.calMin);
-  const calMax = parseNum(d.calMax);
+  const calories = parseNum(d.calories);
   const protein = parseNum(d.protein);
-  if (!calMin || !calMax) return { error: 'Enter the bottom and top of your calorie range.' };
-  if (calMax < calMin) return { error: 'The top of the calorie range must be at least the bottom.' };
+  if (!calories) return { error: 'Enter how many calories you want to eat a day.' };
   if (!protein) return { error: 'Enter your protein target.' };
   void goal;
   // Strength and cardio now use fixed levels for everyone; these are kept only for old profiles.
-  return { targets: { calMin, calMax, protein, strengthMin: parseNum(d.strengthMin) ?? 60, cardioMin: parseNum(d.cardioMin) ?? 60 } };
+  return { targets: { calMin: calories, calMax: calories, protein, strengthMin: parseNum(d.strengthMin) ?? 60, cardioMin: parseNum(d.cardioMin) ?? 60 } };
 }
 
 export function TargetsForm({ draft, onChange, goal }: { draft: TargetDraft; onChange: (d: TargetDraft) => void; goal: Goal }) {
@@ -70,16 +66,13 @@ export function TargetsForm({ draft, onChange, goal }: { draft: TargetDraft; onC
       <p className="hint" style={{ margin: 0 }}>
         Use your own numbers, from your plan, coach or dietitian. Locked In never suggests targets.
       </p>
-      <div className="grid-2">
-        <NumberField label="CALORIES FROM" value={draft.calMin} onChange={set('calMin')} suffix="cal" />
-        <NumberField label="CALORIES TO" value={draft.calMax} onChange={set('calMax')} suffix="cal" />
-      </div>
+      <NumberField label="CALORIES YOU WANT TO EAT A DAY" value={draft.calories} onChange={set('calories')} suffix="cal" />
       <NumberField label="PROTEIN" value={draft.protein} onChange={set('protein')} suffix="g" />
-      {goal === 'build' && (
-        <p className="hint" style={{ margin: 0 }}>
-          Gain weight: calorie points stack up to 3,000 cal eaten. Your range is still shown on Today as a guide.
-        </p>
-      )}
+      <p className="hint" style={{ margin: 0 }}>
+        {goal === 'build'
+          ? 'Reach your calorie goal for all 37 points. Eating more than that never costs you.'
+          : 'Reach your calorie goal for all 37 points. More than 5% over it, points start to drop.'}
+      </p>
     </div>
   );
 }

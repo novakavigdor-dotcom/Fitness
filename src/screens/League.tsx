@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { BONUS_POINTS, CARDIO_LEVELS, DAY_MAX, FULL_DAY_MAX, GAIN_CALORIE_LEVELS, GOAL_LABEL, MAX_REST_DAYS, STRENGTH_LEVELS, WATCH_LEVELS, WATCH_MAX, fmtAvg, type Level } from '../scoring/scoring';
+import { BONUS_POINTS, CALORIE_GOAL_FROM, CARDIO_LEVELS, DAY_MAX, FULL_DAY_MAX, GAIN_CALORIE_LEVELS, GOAL_LABEL, MAX_REST_DAYS, STRENGTH_LEVELS, WATCH_LEVELS, WATCH_MAX, fmtAvg, type Level } from '../scoring/scoring';
 import { Avatar, Sheet } from '../components/ui';
 import { IconChat, IconCrown } from '../components/icons';
 import { useBanner } from '../components/Banner';
@@ -392,17 +392,22 @@ function Rules() {
       </div>
       <div className="card">
         <h3>Calories eaten</h3>
-        <p>
-          <b>{GOAL_LABEL.build}:</b> the more you eat, the more you earn:
-        </p>
-        <LevelTable unit="cal" levels={GAIN_CALORIE_LEVELS} />
-        <p>
-          <b>
-            {GOAL_LABEL.lose} and {GOAL_LABEL.balanced}:
-          </b>{' '}
-          land anywhere in your own range for the full 37. Below the range you earn points in proportion. Above it, points drop evenly and hit
-          zero at 30% over the top.
-        </p>
+        <p>You choose how many calories you want to eat a day. Reach that number for the full 37. Below it you earn points in proportion.</p>
+        <ul>
+          <li>{GOAL_LABEL.build}: going over your goal never costs points.</li>
+          <li>
+            {GOAL_LABEL.lose} and {GOAL_LABEL.balanced}: up to 5% over still gets the full 37. Past that, points drop and hit zero at 30% over.
+          </li>
+        </ul>
+        {torontoDate() < CALORIE_GOAL_FROM && (
+          <>
+            <p>
+              <b>This starts Monday, {shortDate(CALORIE_GOAL_FROM)}.</b> Until then, {GOAL_LABEL.lose} and {GOAL_LABEL.balanced} get the full 37 inside
+              their range, and {GOAL_LABEL.build} uses these levels:
+            </p>
+            <LevelTable unit="cal" levels={GAIN_CALORIE_LEVELS} />
+          </>
+        )}
       </div>
       <div className="card">
         <h3>Protein</h3>
@@ -428,8 +433,8 @@ function Rules() {
           </div>
         ))}
         <p>
-          These count only when <b>both</b> players in the matchup have a watch. Your answer is locked in for the week with your first saved
-          day, so changing it in Profile starts the next week. Standings averages leave watch points out, so everyone is compared the same
+          These count only when <b>both</b> players in the matchup have a watch. You can turn yours on in Profile any time and it
+          counts right away; turning it off starts the next week. Standings averages leave watch points out, so everyone is compared the same
           way. Friends see one combined watch number, never your sleep.
         </p>
       </div>
