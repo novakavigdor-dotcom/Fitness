@@ -21,6 +21,7 @@ import {
   STRENGTH_LEVELS,
   CARDIO_LEVELS,
   COMING_SOON,
+  watchPointsCount,
   validRestDays,
   winProbability,
   type Goal,
@@ -128,6 +129,14 @@ describe('strength and cardio levels', () => {
     expect(trainingPoints([{ minutes: 30, effort: 'easy' }, { minutes: 30, effort: 'hard' }], STRENGTH_LEVELS)).toBeCloseTo(42 * 0.8);
     expect(trainingPoints([], STRENGTH_LEVELS)).toBe(0);
     expect(trainingPoints([{ minutes: NaN, effort: 'hard' }], STRENGTH_LEVELS)).toBe(0);
+  });
+});
+
+describe('watch points in a matchup', () => {
+  it('count only when both players have a watch', () => {
+    expect(watchPointsCount(true, true)).toBe(true);
+    expect(watchPointsCount(true, false)).toBe(false);
+    expect(watchPointsCount(undefined, true)).toBe(false);
   });
 });
 

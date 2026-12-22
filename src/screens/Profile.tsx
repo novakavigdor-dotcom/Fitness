@@ -80,6 +80,22 @@ export function Profile() {
         {/* --------------------------------------------------- rest days */}
         <RestDays />
 
+        {/* ------------------------------------------------- has a watch */}
+        <div className="card">
+          <div className="card-title">Fitness watch</div>
+          <div className="chips">
+            <button className={`chip ${profile.hasWatch ? 'on' : ''}`} onClick={() => actions.setHasWatch(true)}>
+              ⌚ I have a watch
+            </button>
+            <button className={`chip ${profile.hasWatch ? '' : 'on'}`} onClick={() => actions.setHasWatch(false)}>
+              No watch
+            </button>
+          </div>
+          <p className="hint" style={{ margin: '10px 0 0' }}>
+            Your league sees this. Watch points only count in matchups where both players have a watch.
+          </p>
+        </div>
+
         {/* -------------------------------------------------- watch sync */}
         <Link to="/fitness#sources" className="card list-row" style={{ textDecoration: 'none', color: 'inherit' }}>
           <div style={{ flex: 1 }}>

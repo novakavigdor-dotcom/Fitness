@@ -232,7 +232,8 @@ service cloud.firestore {
 
         allow create: if signedIn() && memberId == me()
           && me() in getAfter(leaguePath(lid)).data.memberUids
-          && request.resource.data.keys().hasOnly(['uid', 'name', 'photoURL', 'goals', 'joinedWith', 'joinedAt'])
+          && request.resource.data.keys().hasOnly(['uid', 'name', 'photoURL', 'goals', 'joinedWith', 'joinedAt', 'watch'])
+          && request.resource.data.get('watch', false) is bool
           && request.resource.data.uid == me()
           && validName(request.resource.data.name)
           && request.resource.data.joinedWith == getAfter(leaguePath(lid)).data.inviteCode
@@ -249,7 +250,8 @@ service cloud.firestore {
         }
         allow update: if signedIn() && (
           (memberId == me() && isMember(lid)
-            && changed().hasOnly(['name', 'photoURL', 'goals', 'goalChangeFrom', 'removedFrom'])
+            && changed().hasOnly(['name', 'photoURL', 'goals', 'goalChangeFrom', 'removedFrom', 'watch'])
+            && request.resource.data.get('watch', false) is bool
             && validName(request.resource.data.name)
             && goalChangeOk())
           || (memberId != me() && isAdmin(lid) && changed().hasOnly(['removedFrom']))

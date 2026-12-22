@@ -414,7 +414,10 @@ function Rules() {
       </div>
       <div className="card">
         <h3>Coming soon</h3>
-        <p>Planned, from your watch, not worth points yet:</p>
+        <p>
+          Planned, from your watch, not worth points yet. They'll only count in a matchup where <b>both</b> players have a watch. Standings
+          always use the no-watch points, so everyone is compared the same way.
+        </p>
         <ul>
           {COMING_SOON.map((c) => (
             <li key={c.key}>

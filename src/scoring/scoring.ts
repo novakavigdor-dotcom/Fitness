@@ -101,6 +101,15 @@ export const COMING_SOON: { key: string; label: string; max: number; levels: str
 ];
 
 /**
+ * Watch points (the COMING_SOON categories, once turned on) count only in a
+ * matchup where BOTH players wear a watch. Standings always use the no-watch
+ * points, so everyone in the league is compared on the same things.
+ */
+export function watchPointsCount(a: boolean | undefined, b: boolean | undefined): boolean {
+  return a === true && b === true;
+}
+
+/**
  * Stacking levels, smoothed: points rise evenly between levels, so 40 min
  * of strength is worth more than 30 and less than 45. Capped at the top level.
  */

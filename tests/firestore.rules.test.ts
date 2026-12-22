@@ -472,6 +472,12 @@ describe('scores', () => {
     await assertFails(setDoc(doc(alice, 'leagues', LID, 'members', 'alice'), { wins: 5 }, { merge: true }));
   });
 
+  it('a player can set only their own watch flag, and only to yes/no', async () => {
+    await assertSucceeds(updateDoc(doc(db('alice'), 'leagues', LID, 'members', 'alice'), { watch: true }));
+    await assertFails(updateDoc(doc(db('alice'), 'leagues', LID, 'members', 'alice'), { watch: 'yes' }));
+    await assertFails(updateDoc(doc(db('bob'), 'leagues', LID, 'members', 'alice'), { watch: false }));
+  });
+
   it('rest days for next week can be set; this week is locked once it starts', async () => {
     const alice = db('alice');
     await assertSucceeds(setDoc(ref(alice, 'alice', NEXT_MONDAY), scoreDoc('alice', NEXT_MONDAY, null, pts(), { restDays: [2, 5] })));

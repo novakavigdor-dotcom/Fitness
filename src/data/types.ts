@@ -25,6 +25,8 @@ export interface UserProfile {
   macroTargets?: MacroTargets;
   /** Optional: the player's max heart rate, for setting workout effort. */
   maxHr?: number | null;
+  /** Wears a fitness watch. Watch points only count in matchups where both players have one. */
+  hasWatch?: boolean;
 }
 
 export interface FoodEntry {
@@ -86,6 +88,8 @@ export interface Member {
   photoURL: string | null;
   goals: Record<string, Goal>;
   removedFrom?: string | null;
+  /** SHARED: has a fitness watch (decides if watch points count in a matchup). */
+  watch?: boolean;
 }
 
 /** SHARED with the league: points per day for one week. */
@@ -149,7 +153,8 @@ export type NewWorkout = Omit<WorkoutEntry, 'id' | 'createdAt'>;
 export interface Actions {
   signIn(): Promise<void>;
   signOut(): Promise<void>;
-  saveProfile(p: { displayName: string; goal: Goal; targets: Targets }): Promise<void>;
+  saveProfile(p: { displayName: string; goal: Goal; targets: Targets; hasWatch?: boolean }): Promise<void>;
+  setHasWatch(v: boolean): void;
   createLeague(name: string): Promise<void>;
   joinLeague(code: string): Promise<void>;
 

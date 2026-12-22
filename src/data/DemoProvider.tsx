@@ -73,13 +73,15 @@ function buildDemo(): AppState {
   const ids = PLAYERS.map((p) => p.uid);
   const schedule = roundRobin(shuffle(ids, rng(7)), seasonStart, 11);
 
-  const members: Member[] = PLAYERS.map((p) => ({ uid: p.uid, name: p.name, photoURL: null, goals: { [seasonStart]: p.goal } }));
+  // Most demo players wear a watch; a few don't, to show both kinds of matchup.
+  const members: Member[] = PLAYERS.map((p, i) => ({ uid: p.uid, name: p.name, photoURL: null, goals: { [seasonStart]: p.goal }, watch: i % 4 !== 3 }));
   const profile: UserProfile = {
     displayName: 'Alex Rivera',
     photoURL: null,
     leagueId: 'demo',
     plans: [{ from: seasonStart, goal: 'balanced', targets: MY_TARGETS }],
     macroTargets: { carbs: 280, fat: 80, fiber: 35 },
+    hasWatch: true,
   };
 
   // My private logs for the last 14 days (today partly done).
@@ -337,6 +339,12 @@ export function DemoProvider({ children, onExit }: { children: ReactNode; onExit
       async saveDaily(date, source, stats) {
         set((s) => ({
           daily: [...s.daily.filter((d) => d.date !== date), { ...(s.daily.find((d) => d.date === date) ?? {}), ...stats, date, source }],
+        }));
+      },
+      setHasWatch(v) {
+        set((s) => ({
+          profile: { ...s.profile!, hasWatch: v },
+          members: s.members.map((m) => (m.uid === ME ? { ...m, watch: v } : m)),
         }));
       },
       setMaxHr(bpm) {

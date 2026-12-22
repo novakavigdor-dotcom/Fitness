@@ -259,6 +259,7 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
         name,
         photoURL: auth.currentUser?.photoURL ?? null,
         goals: { [plan?.from && plan.from <= monday ? plan.from : monday]: plan?.goal ?? 'balanced' },
+        watch: profile?.hasWatch === true,
         joinedAt: Date.now(),
       };
     };
@@ -294,7 +295,7 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
         await fbSignOut(auth);
       },
 
-      async saveProfile({ displayName, goal, targets }) {
+      async saveProfile({ displayName, goal, targets, hasWatch }) {
         const existing = stateRef.current.profile;
         const from = existing?.plans?.length ? nextMonday() : currentMonday();
         const plans = withPlan(existing?.plans ?? [], from, goal, targets);
@@ -305,6 +306,7 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
             photoURL: auth.currentUser?.photoURL ?? null,
             plans,
             leagueId: existing?.leagueId ?? null,
+            ...(hasWatch !== undefined ? { hasWatch } : {}),
           }),
           { merge: true },
         );
@@ -416,6 +418,12 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
 
       async saveDaily(date, source, stats) {
         await setDoc(doc(db, 'users', me(), 'daily', date), { ...clean(stats), date, source, updatedAt: Date.now() }, { merge: true });
+      },
+
+      setHasWatch(v) {
+        swallow(setDoc(userRef(), { hasWatch: v }, { merge: true }));
+        const l = lid();
+        if (l) swallow(updateDoc(doc(db, 'leagues', l, 'members', me()), { watch: v }));
       },
 
       setMaxHr(bpm) {

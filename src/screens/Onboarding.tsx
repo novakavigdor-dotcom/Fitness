@@ -4,12 +4,13 @@ import { IconBack, Logo } from '../components/icons';
 import { useApp } from '../data/AppContext';
 import { GoalPicker, LeagueSetup, TargetsForm, parseTargets, toDraft } from './forms';
 
-/** Steps 1-3: name, goal, targets. */
+/** Steps 1-4: name, goal, watch, targets. */
 export function Onboarding() {
   const { state, actions } = useApp();
   const [step, setStep] = useState(0);
   const [name, setName] = useState(state.authUser?.displayName ?? '');
   const [goal, setGoal] = useState<Goal | null>(null);
+  const [watch, setWatch] = useState<boolean | null>(null);
   const [draft, setDraft] = useState(toDraft());
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -18,12 +19,13 @@ export function Onboarding() {
     setErr('');
     if (step === 0 && !name.trim()) return setErr('Enter a display name.');
     if (step === 1 && !goal) return setErr('Pick a goal.');
-    if (step < 2) return setStep(step + 1);
+    if (step === 2 && watch === null) return setErr('Pick yes or no.');
+    if (step < 3) return setStep(step + 1);
     const { targets, error } = parseTargets(draft, goal!);
     if (!targets) return setErr(error!);
     setBusy(true);
     try {
-      await actions.saveProfile({ displayName: name.trim().slice(0, 40), goal: goal!, targets });
+      await actions.saveProfile({ displayName: name.trim().slice(0, 40), goal: goal!, targets, hasWatch: watch === true });
     } catch {
       setErr("Couldn't save. Check your connection and try again.");
     } finally {
@@ -46,7 +48,7 @@ export function Onboarding() {
         </button>
       </div>
       <div className="steps">
-        {[0, 1, 2, 3].map((i) => (
+        {[0, 1, 2, 3, 4].map((i) => (
           <i key={i} className={i <= step ? 'on' : ''} />
         ))}
       </div>
@@ -61,11 +63,32 @@ export function Onboarding() {
       {step === 1 && (
         <div className="stack">
           <h1 className="page-title">Gain, lose or maintain?</h1>
-          <p className="hint">Your goal decides how your 100 base points are split. You can change it later; changes start the next Monday.</p>
+          <p className="hint">Your goal decides how calories eaten score. You can change it later; changes start the next Monday.</p>
           <GoalPicker value={goal} onChange={setGoal} />
         </div>
       )}
-      {step === 2 && goal && (
+      {step === 2 && (
+        <div className="stack">
+          <h1 className="page-title">Do you wear a fitness watch?</h1>
+          <p className="hint">
+            Apple Watch, Fitbit, Samsung, Garmin… Watch points (sleep, steps, calories burned) only count in a matchup when both of you
+            have one. You can change this later in Profile.
+          </p>
+          <button className={`goal-card ${watch === true ? 'on' : ''}`} onClick={() => setWatch(true)}>
+            <span>
+              <b>⌚ Yes, I have a watch</b>
+              <small>Earn watch points against other watch players.</small>
+            </span>
+          </button>
+          <button className={`goal-card ${watch === false ? 'on' : ''}`} onClick={() => setWatch(false)}>
+            <span>
+              <b>No watch</b>
+              <small>Your matchups use food, workouts and bonus only. Nobody gets watch points against you.</small>
+            </span>
+          </button>
+        </div>
+      )}
+      {step === 3 && goal && (
         <div className="stack">
           <h1 className="page-title">Set your targets</h1>
           <TargetsForm draft={draft} onChange={setDraft} goal={goal} />
@@ -78,7 +101,7 @@ export function Onboarding() {
         </div>
       )}
       <button className="btn btn-primary btn-block" style={{ marginTop: 22 }} disabled={busy} onClick={next}>
-        {step < 2 ? 'Continue' : busy ? 'Saving…' : 'Continue'}
+        {step < 3 ? 'Continue' : busy ? 'Saving…' : 'Continue'}
       </button>
     </div>
   );
@@ -96,7 +119,7 @@ export function LeagueStep({ onSkip }: { onSkip: () => void }) {
         </button>
       </div>
       <div className="steps">
-        {[0, 1, 2, 3].map((i) => (
+        {[0, 1, 2, 3, 4].map((i) => (
           <i key={i} className="on" />
         ))}
       </div>

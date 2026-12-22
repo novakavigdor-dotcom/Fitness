@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BONUS_MAX, DAY_MAX, fmtAvg, fmtPts, type Category, type DayPoints, type WeekResult } from '../scoring/scoring';
+import { BONUS_MAX, DAY_MAX, fmtAvg, fmtPts, watchPointsCount, type Category, type DayPoints, type WeekResult } from '../scoring/scoring';
 import { AnimatedNumber, Avatar } from '../components/ui';
 import { CATEGORY_ICON, IconChat } from '../components/icons';
 import { useApp } from '../data/AppContext';
@@ -184,6 +184,7 @@ function MatchDetail({
               Win chance shows once you both have 3 logged days
             </div>
           ))}
+        <WatchRule a={ma} b={mb} />
       </div>
 
       <div className="card" style={{ padding: '8px 10px' }}>
@@ -317,6 +318,21 @@ function LeagueMatchups({ lv, pairs, week, today, uid, onOpen }: { lv: LeagueVie
           </button>
         );
       })}
+    </div>
+  );
+}
+
+/** Whether watch points count in this matchup (only if both players wear a watch). */
+function WatchRule({ a, b }: { a?: Member; b?: Member }) {
+  if (!a || !b) return null;
+  const on = watchPointsCount(a.watch, b.watch);
+  const missing = [a, b].filter((m) => !m.watch).map((m) => m.name.split(' ')[0]);
+  return (
+    <div className="label" style={{ textAlign: 'center', marginTop: 12 }}>
+      ⌚{' '}
+      {on
+        ? 'You both have a watch: sleep, steps and calories burned will count here once they turn on.'
+        : `${missing.join(' and ')} ${missing.length > 1 ? "don't" : "doesn't"} have a watch: no-watch points only.`}
     </div>
   );
 }
