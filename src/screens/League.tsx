@@ -1,6 +1,6 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { BONUS_POINTS, CARDIO_LEVELS, DAY_MAX, FULL_DAY_MAX, GAIN_CALORIE_LEVELS, GOAL_LABEL, STRENGTH_LEVELS, WATCH_LEVELS, WATCH_MAX, fmtAvg, type Level } from '../scoring/scoring';
+import { useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { BONUS_POINTS, CARDIO_LEVELS, DAY_MAX, FULL_DAY_MAX, GAIN_CALORIE_LEVELS, GOAL_LABEL, MAX_REST_DAYS, STRENGTH_LEVELS, WATCH_LEVELS, WATCH_MAX, fmtAvg, type Level } from '../scoring/scoring';
 import { Avatar, Sheet } from '../components/ui';
 import { IconChat, IconCrown } from '../components/icons';
 import { useBanner } from '../components/Banner';
@@ -18,6 +18,10 @@ export function League() {
   const lv = useLeagueView(today);
   const nav = useNavigate();
   const [tab, setTab] = useState<'board' | 'fitness' | 'rules'>('board');
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (hash === '#rules') setTab('rules');
+  }, [hash]);
   const [player, setPlayer] = useState<string | null>(null);
 
   if (!state.league) return <NoLeague />;
@@ -432,7 +436,7 @@ function Rules() {
       <div className="card">
         <h3>Rest days</h3>
         <p>
-          Plan up to 3 rest days a week in your Profile before the week starts. On a rest day your strength and cardio points equal your
+          Plan up to {MAX_REST_DAYS} rest days a week in your Profile before the week starts. On a rest day your strength and cardio points equal your
           average from that week's training days. Rest is part of the plan and doesn't cost you. Unlogged training days count as 0 in that
           average.
         </p>

@@ -287,7 +287,7 @@ All scoring lives in one pure file, `src/scoring/scoring.ts`, with tests in `src
 - **Protein:** up to 20, in proportion to your target.
 - **Bonus:** walk 4, stretching or arm care 3, sauna 2, cold plunge 2. Each counts once a day.
 - **Watch:** sleep 6 h +3, 7 h +4, 8 h +5; deep sleep 1 h +3; REM 1 h +2; steps 5,000 +3, 10,000 +4, 15,000 +8; total calories burned 1,000 +6, 2,000 +12, 3,500 +16. Counts only in a matchup where both players have a watch; otherwise the matchup is out of 134. Season averages leave it out. Each player's yes/no is locked in per week.
-- **Rest days:** up to 3 a week, chosen before the week starts. Strength and cardio on a rest day = your average from that week's training days.
+- **Rest days:** up to 2 a week, chosen before the week starts. Strength and cardio on a rest day = your average from that week's training days.
 - **Weeks** run Monday to Sunday, Toronto time. The live score is the average of the days so far; the final score is the average of all 7 days.
 
 ### Where data lives
@@ -318,7 +318,7 @@ Your phone works out your points from your private logs and saves only the point
 - Shared fitness totals can only be your own, one day at a time, within sane caps, inside their week and never for a future day. (They don't change scores, so a late watch upload may still update an earlier day of the week.)
 - Only league members can read league data. Leagues and invite codes can't be listed or searched.
 - You can only write your own points, one day at a time, never above a category max, never for a future day, and never after noon the next day (Toronto time, daylight saving handled).
-- Rest days are at most 3 and lock when the week starts. Goal changes can only start on a future Monday.
+- Rest days are at most 2 and lock when the week starts. Goal changes can only start on a future Monday.
 - Joining needs the right invite code, is capped at 12 players, and closes when the season starts. Only the admin can remove members or start the season.
 
 **Fair play:** food is private and there is no server code on the free plan, so the rules can cap points and lock old days but can't check what someone really ate. It's an honor system between friends.

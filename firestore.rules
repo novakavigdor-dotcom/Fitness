@@ -292,7 +292,9 @@ service cloud.firestore {
             && isGoal(d.goal)
             && isDateStr(d.goalFrom) && d.goalFrom <= d.week
             && get(memberPath(lid, me())).data.goals[d.goalFrom] == d.goal
-            // rest days: at most 3, chosen before the week starts
+            // rest days: at most 2, chosen before the week starts. Weeks saved when
+            // the limit was 3 keep theirs, so their scores can still be saved.
+            && (rest == before.get('restDays', []) || rest.size() <= 2)
             && rest is list && rest.size() <= 3 && rest.hasOnly([0, 1, 2, 3, 4, 5, 6])
             && (!planChanged || request.time < dayStart(d.week))
             // points: one day at a time, within category maxes, before that day locks

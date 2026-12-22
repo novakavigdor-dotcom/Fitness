@@ -319,7 +319,7 @@ export interface WeekInput {
   dates: string[];
   /** Raw points per date. Missing dates count as 0. */
   days: Record<string, DayPoints | undefined>;
-  /** Rest days as weekday indexes, 0 = Monday. At most 3 are used. */
+  /** Rest days as weekday indexes, 0 = Monday. At most MAX_REST_DAYS can be picked (3 in older weeks). */
   restDays: number[];
   /** Today's date. Days after today have not happened yet. */
   today: string;
@@ -349,6 +349,10 @@ export interface WeekResult {
   todayTotal: number | null;
 }
 
+/** Most rest days a player can pick per week. */
+export const MAX_REST_DAYS = 2;
+
+/** Reads saved rest days. Allows 3 because weeks planned before the limit became 2 keep theirs. */
 export function validRestDays(rest: number[]): number[] {
   const out: number[] = [];
   for (const r of rest) {

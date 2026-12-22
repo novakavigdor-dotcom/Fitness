@@ -500,10 +500,18 @@ describe('scores', () => {
     await assertFails(setDoc(ref(alice, 'alice', MONDAY), scoreDoc('alice', MONDAY, null, pts(), { restDays: [2] })));
   });
 
-  it('at most 3 rest days a week', async () => {
+  it('at most 2 rest days a week', async () => {
     const alice = db('alice');
-    await assertFails(setDoc(ref(alice, 'alice', NEXT_MONDAY), scoreDoc('alice', NEXT_MONDAY, null, pts(), { restDays: [0, 1, 2, 3] })));
+    await assertFails(setDoc(ref(alice, 'alice', NEXT_MONDAY), scoreDoc('alice', NEXT_MONDAY, null, pts(), { restDays: [0, 1, 2] })));
     await assertFails(setDoc(ref(alice, 'alice', NEXT_MONDAY), scoreDoc('alice', NEXT_MONDAY, null, pts(), { restDays: [9] })));
+  });
+
+  it('a week already saved with 3 rest days can still save scores', async () => {
+    await env.withSecurityRulesDisabled(async (c) => {
+      await setDoc(ref(c.firestore() as unknown as Firestore, 'alice', MONDAY), scoreDoc('alice', MONDAY, null, pts(), { restDays: [0, 1, 2] }));
+    });
+    const alice = db('alice');
+    await assertSucceeds(setDoc(ref(alice, 'alice', MONDAY), { days: { [TODAY]: pts({ cal: 5 }) }, lastDate: TODAY }, { merge: true }));
   });
 
   it('the week id must be a Monday', async () => {

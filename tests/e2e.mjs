@@ -123,6 +123,14 @@ try {
   await alice.getByRole('button', { name: /Start season/ }).click();
   await alice.getByText('Season scheduled').waitFor();
   ok(true, 'admin started the season');
+  for (const [who, page] of [['Alice', alice], ['Bob', bob]]) {
+    await page.getByRole('dialog', { name: /Season starts|The season is on/ }).waitFor();
+    await page.getByRole('button', { name: 'Got it' }).click();
+    await page.reload();
+    await page.locator('.nav').waitFor();
+    await page.waitForTimeout(1500);
+    ok((await page.getByRole('button', { name: 'Got it' }).count()) === 0, `${who} got the season rules pop-up, once`);
+  }
 
   const aliceUid = await alice.evaluate(() => window.__test.uid());
   const bobUid = await bob.evaluate(() => window.__test.uid());
@@ -156,6 +164,13 @@ try {
       },
     }),
   });
+
+  // The test moved the season's start date, so the pop-up may show again for the "new" season
+  await alice.waitForTimeout(1500);
+  for (const page of [alice, bob]) {
+    const gotIt = page.getByRole('button', { name: 'Got it' });
+    if (await gotIt.count()) await gotIt.click();
+  }
 
   // Bob opens his matchup and watches
   await bob.getByRole('link', { name: 'Matchup' }).click();

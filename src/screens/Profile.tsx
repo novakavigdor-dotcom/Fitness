@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { GOAL_LABEL, type Goal } from '../scoring/scoring';
+import { GOAL_LABEL, MAX_REST_DAYS, type Goal } from '../scoring/scoring';
 import { Avatar, NumberField, Sheet } from '../components/ui';
 import { IconChevron, IconLock, IconStar } from '../components/icons';
 import { useBanner } from '../components/Banner';
@@ -233,7 +233,7 @@ function RestDays() {
       </div>
       <div>
         <div className="label" style={{ marginBottom: 8 }}>
-          Next week, from {shortDate(next)} (up to 3)
+          Next week, from {shortDate(next)} (up to {MAX_REST_DAYS})
         </div>
         <div className="week7">
           {DAY_SHORT.map((d, i) => {
@@ -242,7 +242,7 @@ function RestDays() {
               <button
                 key={d}
                 className={`chip ${on ? 'on' : ''}`}
-                disabled={!on && sel.length >= 3}
+                disabled={!on && sel.length >= MAX_REST_DAYS}
                 onClick={() => setSel(on ? sel.filter((x) => x !== i) : [...sel, i].sort())}
               >
                 {d}

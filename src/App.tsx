@@ -9,6 +9,7 @@ import { captureStravaCallback } from './data/stravaCtx';
 import { captureFitnessReturns } from './data/fitbitCtx';
 import { AppleHealthImport } from './data/AppleHealthImport';
 import { LeagueStep, Onboarding } from './screens/Onboarding';
+import { SeasonRules } from './screens/SeasonRules';
 import { SignIn } from './screens/SignIn';
 import { Today } from './screens/Today';
 
@@ -105,6 +106,7 @@ function Shell({ onDemo }: { onDemo: () => void }) {
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
             <BottomNav />
+            <SeasonRules />
           </>
         }
       />

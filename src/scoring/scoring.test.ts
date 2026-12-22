@@ -334,7 +334,7 @@ describe('weeks and rest days', () => {
     expect(w.loggedDays).toBe(1); // a planned rest day counts as a logged day
   });
 
-  it('only the first 3 valid rest days are used', () => {
+  it('saved rest days: junk is dropped, older weeks may have 3', () => {
     expect(validRestDays([0, 0, 7, -1, 2, 4, 5, 1.5])).toEqual([0, 2, 4]);
   });
 
