@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useState } from 'react';
 import { BrowserRouter, NavLink, Navigate, Route, Routes } from 'react-router-dom';
 import { BannerProvider } from './components/Banner';
 import { IconFitness, IconLeague, IconMatchup, IconProfile, IconToday, Logo } from './components/icons';
+import { PullToRefresh } from './components/PullToRefresh';
 import { useApp } from './data/AppContext';
 import { DemoProvider } from './data/DemoProvider';
 import { firebaseConfigured, fitbitConfigured, stravaConfigured } from './data/config';
@@ -107,6 +108,7 @@ function Shell({ onDemo }: { onDemo: () => void }) {
             </Routes>
             <BottomNav />
             <SeasonRules />
+            <PullToRefresh />
           </>
         }
       />

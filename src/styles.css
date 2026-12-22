@@ -1921,3 +1921,33 @@ button.link {
 .watch-row.off {
   opacity: 0.45;
 }
+
+/* ------------------------------------------------------ pull to refresh */
+.ptr {
+  position: fixed;
+  top: var(--safe-t);
+  left: 50%;
+  z-index: 30;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--card-2);
+  border: 1px solid var(--border-strong);
+  color: var(--label);
+  pointer-events: none;
+  transition: transform 0.25s ease, opacity 0.25s ease;
+}
+.ptr.ready,
+.ptr.busy {
+  color: var(--accent-2);
+}
+.ptr.busy svg {
+  animation: ptr-spin 0.8s linear infinite;
+}
+@keyframes ptr-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
