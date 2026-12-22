@@ -428,6 +428,16 @@ describe('scores', () => {
     await assertSucceeds(setDoc(ref(alice, 'alice', MONDAY), w(pts({ wat: 66 }))));
   });
 
+  it('no watch can become yes during the week, but not after it ended', async () => {
+    const alice = db('alice');
+    await assertSucceeds(setDoc(ref(alice, 'alice', MONDAY), scoreDoc('alice', MONDAY, TODAY, pts(), { watch: false })));
+    await assertSucceeds(setDoc(ref(alice, 'alice', MONDAY), { watch: true, days: { [TODAY]: pts({ wat: 30 }) }, lastDate: TODAY }, { merge: true }));
+    await env.withSecurityRulesDisabled(async (c) => {
+      await setDoc(ref(c.firestore() as unknown as Firestore, 'alice', OLD_MONDAY), scoreDoc('alice', OLD_MONDAY, null, pts(), { watch: false }));
+    });
+    await assertFails(setDoc(ref(alice, 'alice', OLD_MONDAY), { watch: true }, { merge: true }));
+  });
+
   it('wearing a watch is locked in once saved for the week', async () => {
     const alice = db('alice');
     await assertFails(setDoc(ref(alice, 'alice', MONDAY), scoreDoc('alice', MONDAY, TODAY, pts(), { watch: 'yes' })));

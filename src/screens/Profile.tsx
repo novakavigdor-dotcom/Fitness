@@ -92,8 +92,8 @@ export function Profile() {
             </button>
           </div>
           <p className="hint" style={{ margin: '10px 0 0' }}>
-            Your league sees this. The 66 watch points only count in matchups where both players have a watch. Once this week has a saved
-            day, a change starts next week.
+            Your league sees this. The 66 watch points only count in matchups where both players have a watch. You can
+            turn this on any time and it counts right away. Turning it off starts next week.
           </p>
         </div>
 

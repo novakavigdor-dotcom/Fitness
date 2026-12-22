@@ -203,6 +203,7 @@ export function FitbitProvider({ children }: { children: ReactNode }) {
         await setDoc(ref, c);
         connRef.current = c;
         setSyncing(false);
+        actions.setHasWatch(true);
         const n = await sync(c, false);
         banner({ text: n ? `Fitbit connected · ${n} workout${n === 1 ? '' : 's'} added` : 'Fitbit connected' });
       } catch (e) {
@@ -218,7 +219,7 @@ export function FitbitProvider({ children }: { children: ReactNode }) {
         });
       }
     })();
-  }, [uid, ref, sync, banner]);
+  }, [uid, ref, sync, banner, actions]);
 
   // Sync on open and when the app comes back to the front.
   useEffect(() => {

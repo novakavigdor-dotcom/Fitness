@@ -400,6 +400,26 @@ try {
   ok(!/hrv|restingHr|sleep|"54"|"61"/.test(fit.raw), 'shared totals hold no heart rate or sleep');
   ok(fit.daily === 403, `Bob CANNOT read Alice's private watch stats (HTTP ${fit.daily})`);
 
+  // Whoever said "no watch" turns it on mid-week: the week becomes out of 200 for both
+  const watchOn = async (page, uid) => {
+    await page.getByRole('link', { name: 'Profile' }).click();
+    await page.getByRole('button', { name: /I have a watch/ }).click();
+    for (let i = 0; i < 40; i++) {
+      const r = await fetch(`${FS}/leagues/${leagueId}/scores/${uid}_${monday}`, { headers: { Authorization: 'Bearer owner' } });
+      const f = (await r.json()).fields;
+      if (f?.watch?.booleanValue === true) return true;
+      await page.waitForTimeout(250);
+    }
+    return false;
+  };
+  ok(await watchOn(alice, aliceUid), 'turning the watch on mid-week is saved for this week');
+  await bob.getByRole('link', { name: 'Profile' }).click();
+  await bob.getByRole('button', { name: /I have a watch/ }).click();
+  await alice.getByRole('link', { name: 'Today' }).click();
+  await alice.getByText('/ 200 pts').first().waitFor({ timeout: 10000 });
+  ok(true, "Alice's day is now out of 200");
+  await alice.getByRole('link', { name: 'Fitness' }).click();
+
   await bob.getByRole('link', { name: 'League' }).click();
   await bob.getByRole('button', { name: 'Fitness', exact: true }).click();
   await bob.getByRole('tab', { name: 'Steps' }).click();

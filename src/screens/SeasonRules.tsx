@@ -68,7 +68,7 @@ export function SeasonRules() {
           <h3>Watch or no watch</h3>
           <p>
             Both have a watch: days are out of <b>{FULL_DAY_MAX}</b>. If one of you doesn't, watch points come off and days are out of{' '}
-            <b>{DAY_MAX}</b>. Set yours in Profile before you log anything this week.
+            <b>{DAY_MAX}</b>. Set yours in Profile.
           </p>
         </div>
         <div>

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CATEGORY_MAXES, DayPoints, ZERO_DAY, dayPoints, scoreWeek, watchPoints, type Goal, type Targets } from '../scoring/scoring';
 import { ScoreBook, computeSeason, rankStandings, weekPairings, type PlayerSummary } from '../lib/league';
-import { addDays, mondayOf, torontoDate, weekDates } from '../lib/time';
+import { addDays, editableDates, mondayOf, torontoDate, weekDates } from '../lib/time';
 
 /** How many past days of private logs each phone keeps loaded. */
 export const LOG_WINDOW_DAYS = 14;
@@ -62,10 +62,17 @@ export function useMyWeek(monday: string, today: string) {
     const uid = state.authUser?.uid;
     const doc = state.scores.find((s) => s.uid === uid && s.week === monday);
     const windowStart = addDays(today, -LOG_WINDOW_DAYS);
+    const editable = editableDates();
     const days: Record<string, DayPoints> = {};
     for (const d of weekDates(monday)) {
       if (d > today) continue;
-      days[d] = d >= windowStart ? myDayPoints(state, d).points : doc?.days[d] ?? ZERO_DAY;
+      if (d < windowStart) {
+        days[d] = doc?.days[d] ?? ZERO_DAY;
+        continue;
+      }
+      const { points } = myDayPoints(state, d);
+      // A locked day's watch points are what the league has saved; late syncs can't add to them.
+      days[d] = state.league && !editable.includes(d) ? { ...points, wat: doc?.days[d]?.wat ?? 0 } : points;
     }
     const restDays = doc?.restDays ?? [];
     const watch = myWatchWeek(state, monday, today);

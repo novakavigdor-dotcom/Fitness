@@ -282,10 +282,11 @@ service cloud.firestore {
           return docId == me() + '_' + d.week
             && d.uid == me()
             && d.keys().hasOnly(['uid', 'week', 'goal', 'goalFrom', 'days', 'restDays', 'lastDate', 'updatedAt', 'watch'])
-            // wearing a watch: set once per week, never changed after, so results can't be rewritten
+            // wearing a watch: can be turned on while the week runs, never off again,
+            // and never changed afterwards, so results can't be rewritten
             && d.get('watch', false) is bool
             && (d.get('watch', null) == before.get('watch', null)
-                || (!('watch' in before) && request.time < dayStart(d.week) + duration.value(7, 'd')))
+                || (before.get('watch', false) == false && request.time < dayStart(d.week) + duration.value(7, 'd')))
             && isMonday(d.week)
             && (isNew || (d.week == before.week && d.uid == before.uid))
             // goal must be one this player really had (goal changes only start on Mondays)

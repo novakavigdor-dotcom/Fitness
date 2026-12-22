@@ -114,6 +114,11 @@ export function Today() {
           <div className="ring-max num">/ {max} pts</div>
         </div>
       </div>
+      {week.watch.mine && !week.watch.counts && (
+        <p className="hint" style={{ textAlign: 'center', margin: '-6px 0 16px' }}>
+          ⌚ Watch points are off this week: {week.watch.opponent?.name.split(' ')[0] ?? 'your opponent'} has no watch.
+        </p>
+      )}
 
       {isRest && (
         <div className="card row" style={{ marginBottom: 12, padding: '12px 14px' }}>

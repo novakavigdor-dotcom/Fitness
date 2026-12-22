@@ -141,6 +141,15 @@ describe('watch points in matchups', () => {
     expect(s.get('y')!.matches[0].mine).toBe(20);
   });
 
+  it('turning the setting on mid-week counts even after a day was saved as no watch', () => {
+    const b = book(false, true);
+    const on = { uid: 'x', watch: true };
+    expect(b.wears(on, START, weekDates(START)[1])).toBe(true);
+    expect(b.wears({ uid: 'x', watch: false }, START, weekDates(START)[1])).toBe(false);
+    expect(b.wears(on, START, '2027-01-11')).toBe(false); // week over: only what was saved
+    expect(book(true, true).wears({ uid: 'x', watch: false }, START, weekDates(START)[1])).toBe(true); // can't be switched off
+  });
+
   it('changing the setting later never changes a past result', () => {
     for (const now of [true, false]) {
       expect(computeSeason(schedule, players(now), book(true, true), '2027-01-11').get('y')!.wins).toBe(1);

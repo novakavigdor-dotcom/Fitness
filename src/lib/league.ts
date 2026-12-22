@@ -113,11 +113,14 @@ export class ScoreBook {
     const doc = this.map.get(`${uid}_${monday}`);
     return scoreWeek({ dates: weekDates(monday), days: doc?.days ?? {}, restDays: doc?.restDays ?? [], today, watch });
   }
-  /** Did this player wear a watch that week? Locked in by their first saved day; the live setting only fills in before that. */
+  /**
+   * Did this player wear a watch that week? Once saved as yes it stays yes. During the
+   * week, turning the setting on also counts; after it, only what was saved does.
+   */
   wears(m: MemberLike | undefined, monday: string, today: string): boolean {
     if (!m) return false;
     const doc = this.map.get(`${m.uid}_${monday}`);
-    if (doc?.watch !== undefined) return doc.watch;
+    if (doc?.watch === true) return true;
     return today < addDays(monday, 7) || !doc ? m.watch === true : false;
   }
   watchCounts(a: MemberLike | undefined, b: MemberLike | undefined, monday: string, today: string): boolean {
