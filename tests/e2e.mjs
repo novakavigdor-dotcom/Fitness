@@ -366,7 +366,7 @@ try {
 
   // ------------------------------------------------- Apple Health link + shared totals
   console.log('Fitness: Apple Health Shortcut link and shared totals');
-  await alice.goto(`${URL}/health#d=${torontoToday()}&steps=11,204&acal=640&rcal=1500&ex=52&dist=8.4 km&rhr=54&hrv=61&sleep=7 hr 20 min`);
+  await alice.goto(`${URL}/health#d=${torontoToday()}&steps=11,204&acal=640&rcal=1500&ex=52&dist=8.4 km&rhr=54&hrv=61&sleep=7 hr 20 min&deep=3720&rem=1:35:00`);
   await alice.getByText(/Apple Health synced · 11,204 steps/).waitFor({ timeout: 15000 });
   ok(alice.url().endsWith('/fitness'), 'the Shortcut link saves the numbers and lands on Fitness (numbers removed from the address)');
   await alice.getByText('7 h').first().waitFor();

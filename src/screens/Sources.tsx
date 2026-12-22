@@ -190,7 +190,7 @@ export function AppleHealthCard() {
 
 function AppleGuide({ onClose }: { onClose: () => void }) {
   const origin = typeof window !== 'undefined' ? window.location.origin : 'https://your-site.netlify.app';
-  const link = `${origin}/health#d=[Date]&steps=[Steps]&acal=[Active]&rcal=[Resting]&ex=[Exercise]&dist=[Distance]&fl=[Flights]&stand=[Stand]&rhr=[RestingHR]&hrv=[HRV]&spo2=[Oxygen]&resp=[Breathing]&vo2=[VO2]&sleep=[Sleep]`;
+  const link = `${origin}/health#d=[Date]&steps=[Steps]&acal=[Active]&rcal=[Resting]&ex=[Exercise]&dist=[Distance]&fl=[Flights]&stand=[Stand]&rhr=[RestingHR]&hrv=[HRV]&spo2=[Oxygen]&resp=[Breathing]&vo2=[VO2]&sleep=[Sleep]&deep=[Deep]&rem=[REM]`;
   const [copied, setCopied] = useState(false);
   return (
     <Sheet title="Apple Health Shortcut" onClose={onClose}>
@@ -198,6 +198,10 @@ function AppleGuide({ onClose }: { onClose: () => void }) {
         <p className="hint" style={{ margin: 0 }}>
           <b>Easiest:</b> if a friend in your league already made this Shortcut, ask them to share it (in Shortcuts, press and hold it →
           Share → Copy iCloud Link) and post the link in the league chat. Tap it, then <b>Add Shortcut</b>. Done.
+        </p>
+        <p className="hint" style={{ margin: 0 }}>
+          <b>Already have it?</b> Add only the deep and REM step below, then type <code>&amp;deep=</code> and <code>&amp;rem=</code> at the end of
+          your link, each followed by its variable.
         </p>
         <p className="hint" style={{ margin: 0 }}>
           <b>Making it yourself</b> takes about 10 minutes, once. On your iPhone:
@@ -228,6 +232,14 @@ function AppleGuide({ onClose }: { onClose: () => void }) {
             <b>Sleep:</b> Find Health Samples → Type <b>Sleep Analysis</b>, Start Date <b>in the last 1 day</b>, Value <b>is not</b> In Bed
             and <b>is not</b> Awake. Add <b>Get Details of Health Samples → Duration</b>, then <b>Calculate Statistics → Sum</b> → rename{' '}
             <code>Sleep</code>.
+          </li>
+          <li>
+            <b>Deep and REM sleep</b> (worth up to 5 points): add those same three sleep actions two more times, but with one Value filter
+            each.
+            <ul>
+              <li>Value <b>is</b> Deep → Duration → Sum → <code>Deep</code></li>
+              <li>Value <b>is</b> REM → Duration → Sum → <code>REM</code></li>
+            </ul>
           </li>
           <li>
             Add <b>Date</b> (Current Date) then <b>Format Date</b>: Date Format <b>Custom</b>, <code>yyyy-MM-dd</code> → rename <code>Date</code>.

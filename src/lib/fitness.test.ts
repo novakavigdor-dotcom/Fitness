@@ -31,6 +31,19 @@ describe('parseLooseNumber', () => {
   });
 });
 
+describe('deep and REM sleep from the iPhone Shortcut', () => {
+  it('reads minutes, seconds, hours and h:mm:ss', () => {
+    for (const [raw, min] of [['62', 62], ['3720', 62], ['1:02:00', 62], ['1 hr 2 min', 62], ['1.5', 90]] as const) {
+      expect(parseDurationMin(raw, 'stage')).toBeCloseTo(min);
+    }
+  });
+
+  it('a short stage in seconds is not mistaken for hours of it', () => {
+    expect(parseDurationMin('900', 'stage')).toBe(15);
+    expect(parseHealthLink('#deep=900&rem=5400&sleep=27000', '2026-12-22')!.stats).toEqual({ deepMin: 15, remMin: 90, sleepMin: 450 });
+  });
+});
+
 describe('parseDurationMin', () => {
   it('understands hours, minutes, seconds and text', () => {
     expect(parseDurationMin('7.5', 'hours')).toBe(450);
@@ -39,6 +52,7 @@ describe('parseDurationMin', () => {
     expect(parseDurationMin('7 hr 30 min', 'hours')).toBe(450);
     expect(parseDurationMin('7h 30m', 'hours')).toBe(450);
     expect(parseDurationMin('7:30', 'hours')).toBe(450);
+    expect(parseDurationMin('7:30:00', 'hours')).toBe(450);
     expect(parseDurationMin('45', 'minutes')).toBe(45);
     expect(parseDurationMin('45 min', 'minutes')).toBe(45);
   });

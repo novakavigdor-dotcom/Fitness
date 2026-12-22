@@ -257,6 +257,8 @@ Apple doesn't let websites read Apple Health, so an iPhone **Shortcut** reads to
 
 Tap **Fitness → Apple Health → Shortcut setup** for step-by-step instructions and a link template with a **Copy** button. It takes about 10 minutes to build once. After that, one person can share it with the league (in Shortcuts: press and hold it → **Share → Copy iCloud Link**) so nobody else has to build it. In Shortcuts → **Automation**, you can make it run by itself, e.g. every evening at 9 pm.
 
+Deep and REM sleep are part of the guide too (they're worth up to 5 watch points). Anyone who built the Shortcut before those steps existed can add just them.
+
 The Shortcut sends today's numbers only; workouts still come from Strava.
 
 ---

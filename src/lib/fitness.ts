@@ -114,8 +114,10 @@ export function parseKcal(raw: string): number {
 }
 
 /** Sleep or exercise time in minutes: "7.5" hours, "450" minutes, "27000" seconds, "7 hr 30 min", "7:30". */
-export function parseDurationMin(raw: string, plainUnit: 'hours' | 'minutes'): number {
+export function parseDurationMin(raw: string, plainUnit: 'hours' | 'minutes' | 'stage'): number {
   const t = raw.trim().toLowerCase();
+  const hms = t.match(/^(\d{1,2}):(\d{2}):(\d{2})$/);
+  if (hms) return Number(hms[1]) * 60 + Number(hms[2]) + Number(hms[3]) / 60;
   const hm = t.match(/^(\d{1,2}):(\d{2})$/);
   if (hm) return Number(hm[1]) * 60 + Number(hm[2]);
   const h = t.match(/(\d+(?:[.,]\d+)?)\s*(?:hours|hour|hrs|hr|h)(?![a-z])/);
@@ -124,6 +126,9 @@ export function parseDurationMin(raw: string, plainUnit: 'hours' | 'minutes'): n
   const n = parseLooseNumber(t);
   if (!Number.isFinite(n)) return NaN;
   if (n > 1440) return n / 60; // seconds
+  // One sleep stage never lasts 5+ hours, so a bigger number is seconds; "1.2" is hours.
+  if (plainUnit === 'stage' && n > 300) return n / 60;
+  if (plainUnit === 'stage' && n < 6 && !Number.isInteger(n)) return n * 60;
   if (plainUnit === 'hours' && n <= 24) return n * 60;
   return n;
 }
@@ -146,8 +151,8 @@ const LINK_KEYS: Record<string, { key: StatKey; parse: (raw: string) => number }
   resp: { key: 'respRate', parse: parseLooseNumber },
   vo2: { key: 'vo2max', parse: parseLooseNumber },
   sleep: { key: 'sleepMin', parse: (r) => parseDurationMin(r, 'hours') },
-  deep: { key: 'deepMin', parse: (r) => parseDurationMin(r, 'minutes') },
-  rem: { key: 'remMin', parse: (r) => parseDurationMin(r, 'minutes') },
+  deep: { key: 'deepMin', parse: (r) => parseDurationMin(r, 'stage') },
+  rem: { key: 'remMin', parse: (r) => parseDurationMin(r, 'stage') },
   light: { key: 'lightMin', parse: (r) => parseDurationMin(r, 'minutes') },
   awake: { key: 'awakeMin', parse: (r) => parseDurationMin(r, 'minutes') },
 };
