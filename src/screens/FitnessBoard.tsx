@@ -8,7 +8,7 @@ import { addDays, DAY_SHORT, mondayOf, shortDate, weekDates } from '../lib/time'
 
 type Metric = keyof SharedDay;
 const METRICS: { value: Metric; label: string }[] = [
-  { value: 'cal', label: 'Calories' },
+  { value: 'cal', label: 'Active cal' },
   { value: 'min', label: 'Active' },
   { value: 'km', label: 'Distance' },
   { value: 'steps', label: 'Steps' },
@@ -112,7 +112,7 @@ function FitnessPlayer({ uid, week, today, onClose }: { uid: string; week: strin
         <div className="fit-day-table">
           <div className="head">
             <span>Day</span>
-            <span>Cal</span>
+            <span>Act. cal</span>
             <span>Active</span>
             <span>Km</span>
             <span>Steps</span>

@@ -31,7 +31,9 @@ import { WORKOUT_LABEL } from './LogSheets';
 import { AppleHealthCard, FitbitCard, StravaCard } from './Sources';
 
 /** Ring goals. Simple defaults; the point is the trend, not the number. */
-const GOALS = { cal: 500, min: 30, steps: 10000 };
+const GOALS = { cal: 2500, min: 30, steps: 10000 };
+/** Scale for the week chart, which shows active calories (what the league compares). */
+const ACTIVE_CAL_SCALE = 500;
 const RING = { cal: '#ff6b4a', min: '#2f80ff', steps: '#34d399' };
 
 export function Fitness() {
@@ -62,6 +64,8 @@ export function Fitness() {
   };
   const hasAny = state.daily.length > 0 || state.workouts.some((w) => w.stats);
   const totalCal = daily?.totalCal ?? (daily?.activeCal !== undefined && daily?.restingCal !== undefined ? daily.activeCal + daily.restingCal : undefined);
+  // The ring shows total calories burned, like the watch apps. Without watch data, only workouts are known.
+  const ringCal = totalCal ?? shared.cal;
 
   return (
     <div className="app fade-in">
@@ -92,7 +96,7 @@ export function Fitness() {
         <div className="card">
           <div className="fit-rings">
             <div className="fit-rings-art">
-              <Ring size={168} stroke={16} value={shared.cal} max={GOALS.cal} color={RING.cal} />
+              <Ring size={168} stroke={16} value={ringCal} max={GOALS.cal} color={RING.cal} />
               <div className="fit-ring-inner" style={{ inset: 20 }}>
                 <Ring size={128} stroke={16} value={shared.min} max={GOALS.min} color={RING.min} />
               </div>
@@ -101,13 +105,21 @@ export function Fitness() {
               </div>
             </div>
             <div className="stack" style={{ gap: 10, flex: 1, minWidth: 0 }}>
-              <RingLegend color={RING.cal} label="Calories burned" value={shared.cal} unit="cal" goal={GOALS.cal} />
+              <RingLegend
+                color={RING.cal}
+                label={totalCal ? 'Calories burned' : 'Calories burned (workouts)'}
+                value={ringCal}
+                unit="cal"
+                goal={GOALS.cal}
+                note={shared.cal ? `${fmtInt(shared.cal)} active` : undefined}
+              />
               <RingLegend color={RING.min} label="Active" value={shared.min} unit="min" goal={GOALS.min} />
               <RingLegend color={RING.steps} label="Steps" value={shared.steps} unit="" goal={GOALS.steps} />
             </div>
           </div>
           <p className="hint" style={{ margin: '12px 0 0' }}>
-            Your league sees these, plus distance and workouts. Heart rate and sleep stay private.
+            Calories burned is your full day, same as your watch. The league compares active calories (from moving), so bigger
+            bodies don't win by default, plus active minutes, steps, distance and workouts. Heart rate and sleep stay private.
           </p>
         </div>
 
@@ -187,7 +199,21 @@ function maxHrLabel(set: number | null | undefined) {
   return set ? `${set} bpm` : 'auto';
 }
 
-function RingLegend({ color, label, value, unit, goal }: { color: string; label: string; value: number; unit: string; goal: number }) {
+function RingLegend({
+  color,
+  label,
+  value,
+  unit,
+  goal,
+  note,
+}: {
+  color: string;
+  label: string;
+  value: number;
+  unit: string;
+  goal: number;
+  note?: string;
+}) {
   return (
     <div>
       <div className="label" style={{ color }}>
@@ -197,7 +223,10 @@ function RingLegend({ color, label, value, unit, goal }: { color: string; label:
         {value >= 1000 ? fmtInt(value) : <AnimatedNumber value={value} />}
         {unit && <small className="muted"> {unit}</small>}
       </div>
-      <div className="label num">of {fmtInt(goal)}</div>
+      <div className="label num">
+        of {fmtInt(goal)}
+        {note ? ` · ${note}` : ''}
+      </div>
     </div>
   );
 }
@@ -381,7 +410,7 @@ function WeekCard({ today }: { today: string }) {
       .slice(0, weekdayIndex(today) + 1)
       .map((d) => sharedDay(state.daily.find((x) => x.date === d), state.workouts.filter((w) => w.date === d))),
   );
-  const top = Math.max(GOALS.cal, ...dayStats.map((d) => d?.cal ?? 0));
+  const top = Math.max(ACTIVE_CAL_SCALE, ...dayStats.map((d) => d?.cal ?? 0));
   const streak = workoutStreak(new Set(state.workouts.map((w) => w.date)), today);
   const bestSteps = Math.max(0, ...state.daily.map((d) => d.steps ?? 0));
   const longest = state.workouts.reduce<WorkoutEntry | null>((b, w) => ((w.stats?.distanceKm ?? 0) > (b?.stats?.distanceKm ?? 0) ? w : b), null);
@@ -406,12 +435,12 @@ function WeekCard({ today }: { today: string }) {
         })}
       </div>
       <div className="grid-3" style={{ marginTop: 14, rowGap: 12 }}>
-        <Mini label="Calories" value={fmtInt(week.cal)} />
+        <Mini label="Active cal" value={fmtInt(week.cal)} />
         <Mini label="Active" value={fmtDuration(week.min)} />
         <Mini label="Distance" value={fmtKm(week.km)} />
         <Mini label="Steps" value={fmtInt(week.steps)} />
         <Mini label="Workouts" value={String(week.n)} />
-        <Mini label={`Calories vs last ${DAY_SHORT[weekdayIndex(today)]}`} value={pct === null ? '—' : `${pct > 0 ? '+' : ''}${pct}%`} />
+        <Mini label={`Active cal vs last ${DAY_SHORT[weekdayIndex(today)]}`} value={pct === null ? '—' : `${pct > 0 ? '+' : ''}${pct}%`} />
       </div>
       <div className="card-title" style={{ marginTop: 18 }}>
         Streaks & bests <span className="muted" style={{ letterSpacing: 0, textTransform: 'none' }}>last 2 weeks</span>
